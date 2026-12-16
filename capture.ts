@@ -6,11 +6,26 @@ import { OptionType } from "@utils/types";
 import { ChannelStore, GuildStore, UserStore } from "@webpack/common";
 
 import { activate, add } from "./history";
+import { type Label, strings } from "./i18n";
+
+export function currentStrings(): ReturnType<typeof strings> {
+    return strings(settings.pluginName ? settings.store.language : "en");
+}
 
 export const settings = definePluginSettings({
+    language: {
+        type: OptionType.SELECT,
+        get displayName() { return currentStrings().language; },
+        get description() { return currentStrings().languageHelp; },
+        options: [
+            { label: "English", value: "en", default: true },
+            { label: "Italiano", value: "it" }
+        ]
+    },
     previews: {
         type: OptionType.BOOLEAN,
-        description: "Salva un’anteprima locale dei nuovi avvisi (max 180 caratteri). Svuota l’inbox per eliminare quelle precedenti.",
+        get displayName() { return currentStrings().previews; },
+        get description() { return currentStrings().previewHelp; },
         default: true
     }
 });
@@ -69,7 +84,9 @@ export function capture(event: Notice) {
         let channelId = message?.channel_id ?? event.channelId;
         let guildId = message?.guild_id;
         let messageId = message?.id;
-        let title = "";
+        let title: string | undefined;
+        let titleKey: Label | undefined;
+        let previewKey: Label | undefined;
         let preview = event.body;
         let key: string | undefined;
         let friends = false;
@@ -78,48 +95,52 @@ export function capture(event: Notice) {
             case "RPC_NOTIFICATION_CREATE": {
                 if (!message || message.author?.id === account) return;
                 key = "message:" + message.id;
-                title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title || "Messaggio";
-                preview = preview || message.content || (message.attachments?.length ? "Allegato" : message.sticker_items?.length ? "Adesivo" : "");
+                title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
+                if (!title) titleKey = "message";
+                preview = preview || message.content;
+                if (!preview) previewKey = message.attachments?.length ? "attachment" : message.sticker_items?.length ? "sticker" : undefined;
                 break;
             }
             case "CALL_CREATE":
             case "CALL_UPDATE":
                 if (event.ongoingRings?.[account] == null || !event.messageId) return;
                 key = "call:" + event.messageId;
-                title = "Chiamata in arrivo";
+                titleKey = "call";
                 break;
             case "REACTION_NOTIFICATION_SENT":
-                title = event.title || "Reazione";
+                title = event.title;
+                if (!title) titleKey = "reaction";
                 break;
             case "MESSAGE_REMINDER_DUE":
                 channelId ??= event.savedMessage?.saveData?.channelId;
-                title = "Promemoria";
+                titleKey = "reminder";
                 preview = message?.content;
                 break;
             case "THREAD_CREATE":
                 channelId = event.channel?.id;
                 guildId = event.channel?.guild_id;
-                title = "Nuova discussione";
+                titleKey = "thread";
                 preview = event.channel?.name;
                 break;
             case "STAGE_INSTANCE_UPDATE":
                 channelId = event.instance?.channel_id;
                 guildId = event.instance?.guild_id;
-                title = "Palco in diretta";
+                titleKey = "stage";
                 preview = event.instance?.topic;
                 break;
             case "VOICE_STATE_UPDATES": {
                 const state = event.voiceStates?.find(v => v.userId === account);
                 channelId = state?.channelId;
                 guildId = state?.guildId;
-                title = "Invito a parlare";
+                titleKey = "invite";
                 break;
             }
             case "ACTIVITY_START":
                 if (!event.userId) return;
                 channelId = ChannelStore.getDMFromUserId(event.userId);
                 friends = !channelId;
-                title = userName(event.userId) || "Attività";
+                title = userName(event.userId);
+                if (!title) titleKey = "activity";
                 preview = event.activity?.name;
                 break;
             case "GENERIC_PUSH_NOTIFICATION_SENT":
@@ -130,7 +151,8 @@ export function capture(event: Notice) {
                 channelId = event.trackingProps?.channel_id ?? match?.[2];
                 messageId = event.trackingProps?.message_id ?? match?.[3];
                 friends = !channelId && event.options?.isUserAvatar === true && !!snowflake(event.options.tag);
-                title = event.title || "Notifica";
+                title = event.title;
+                if (!title) titleKey = "notification";
                 break;
             }
             default:
@@ -138,7 +160,7 @@ export function capture(event: Notice) {
                 if (event.entity_type == null || !event.guild_id) return;
                 guildId = event.guild_id;
                 channelId = event.channel_id;
-                title = "Evento iniziato";
+                titleKey = "event";
                 preview = event.name;
         }
 
@@ -151,19 +173,24 @@ export function capture(event: Notice) {
         const name = channel?.name || event.channel?.name;
         const source = guildId
             ? [guild && guild.name || "Server " + guildId, channelId && "#" + (name || channelId)].filter(Boolean).join("  ›  ")
-            : friends ? "Amici"
-                : group ? name || channel?.rawRecipients?.map(u => u.username).join(", ") || "Gruppo"
+            : friends ? ""
+                : group ? name || channel?.rawRecipients?.map(u => u.username).join(", ") || ""
                     : "DM · " + (userName(channel?.getRecipientId?.()) || message?.author?.username || channelId);
 
+        const sourceKey = source ? undefined : friends ? "friends" : "group";
+        const { labels } = currentStrings();
+        const { previews } = settings.store;
         void activate(account);
         add({
             key: key ?? crypto.randomUUID(),
             time: Date.now(), read: false,
             guildId: guildId ?? "@me", channelId, messageId: snowflake(messageId),
-            source: clean(source), title: clean(title),
-            preview: settings.store.previews ? clean(preview) : ""
+            titleKey, sourceKey, previewKey: previews ? previewKey : undefined,
+            source: sourceKey ? labels[sourceKey] : clean(source),
+            title: titleKey ? labels[titleKey] : clean(title),
+            preview: !previews ? "" : previewKey ? labels[previewKey] : clean(preview)
         });
     } catch (error) {
-        console.warn("[NotificationInbox] Avviso non registrato", error);
+        console.warn("[NotificationInbox] Could not save notification", error);
     }
 }

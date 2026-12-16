@@ -9,8 +9,12 @@ export async function set(key, items) {
 }
 export const update = async (key, fn) => set(key, fn(storage.get(key)));
 export const React = { useSyncExternalStore: (_, snapshot) => snapshot() };
-export const OptionType = { BOOLEAN: 1 };
-export const definePluginSettings = def => ({ store: { previews: def.previews.default } });
+export const OptionType = { BOOLEAN: 1, SELECT: 2 };
+export const definePluginSettings = def => ({
+    pluginName: "NotificationInbox",
+    def,
+    store: { language: def.language.options.find(o => o.default).value, previews: def.previews.default }
+});
 export const ChannelStore = {
     getChannel: id => ({
         "10": { type: 0, guild_id: "55", name: "generale" },

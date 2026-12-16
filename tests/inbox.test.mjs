@@ -9,12 +9,15 @@ const aliases = new Set(["@webpack/common", "@api/DataStore", "@api/Settings", "
 const hooks = registerHooks({
     resolve(name, context, next) {
         if (aliases.has(name)) return next(new URL("./fixtures.mjs", import.meta.url).href, context);
-        return next(name === "./history" ? "./history.ts" : name, context);
+        return next(["./history", "./i18n"].includes(name) ? name + ".ts" : name, context);
     }
 });
 const { capture, settings } = await import("../capture.ts");
 const { activate, clearHistory, markRead, useHistory } = await import("../history.ts");
+const { strings, localize } = await import("../i18n.ts");
 hooks.deregister();
+
+const defaultLanguage = settings.store.language;
 
 function message(id, channel = "10", content = "Ciao") {
     return {
@@ -28,6 +31,7 @@ beforeEach(async () => {
     await setImmediate();
     storage.clear();
     session.failWrites = false;
+    settings.store.language = defaultLanguage;
     settings.store.previews = true;
     await activate(session.id = "100");
 });
@@ -119,4 +123,51 @@ test("failed writes leave the inbox usable and show an error until retry", async
     await setImmediate();
     assert.equal(useHistory().error, false);
     assert.equal(useHistory().items[0].read, true);
+});
+
+test("English is the default and Italian is the second setting", () => {
+    assert.equal(defaultLanguage, "en");
+    assert.deepEqual(settings.def.language.options.map(o => o.label), ["English", "Italiano"]);
+    assert.equal(settings.def.language.displayName, "Language");
+    assert.equal(strings("unknown").inbox, "Notification inbox");
+    settings.store.language = "it";
+    assert.equal(settings.def.language.displayName, "Lingua");
+    assert.equal(settings.def.previews.displayName, "Anteprime delle notifiche");
+    assert.deepEqual(Object.keys(strings("it").labels), Object.keys(strings("en").labels));
+});
+
+test("saved labels follow the current language without changing Discord content", async () => {
+    settings.store.language = "it";
+    capture({ type: "THREAD_CREATE", channel: { id: "77", guild_id: "55", name: "Chiamata in arrivo" } });
+    capture({ type: "CALL_UPDATE", messageId: "5", channelId: "11", ongoingRings: { "100": {} } });
+    capture(message(6, "11", "Nuova discussione"));
+    await activate("");
+    settings.store.language = "en";
+    await activate(session.id);
+    const entries = useHistory().items;
+    const [dm, call, thread] = entries.map(e => localize(e, strings("en").labels));
+    assert.equal(call.title, "Incoming call");
+    assert.equal(thread.title, "New thread");
+    assert.equal(thread.preview, "Chiamata in arrivo");
+    assert.equal(dm.preview, "Nuova discussione");
+    assert.equal(localize(thread, strings("it").labels).title, "Nuova discussione");
+    assert.equal(entries[1].title, "Chiamata in arrivo");
+});
+
+test("attachment labels follow the selection and respect disabled previews", () => {
+    const event = message(7, "11", "");
+    event.message.attachments = [{}];
+    capture(event);
+    assert.equal(useHistory().items[0].preview, "Attachment");
+    assert.equal(localize(useHistory().items[0], strings("it").labels).preview, "Allegato");
+    settings.store.previews = false;
+    event.message.id = "8";
+    capture(event);
+    assert.equal(localize(useHistory().items[0], strings("it").labels).preview, "");
+});
+
+test("legacy entries preserve user-supplied strings and recognize call IDs", () => {
+    const legacy = { key: "message:4", source: "Amici", title: "Gruppo", preview: "Allegato" };
+    assert.deepEqual(localize(legacy, strings().labels), legacy);
+    assert.equal(localize({ ...legacy, key: "call:5", title: "Chiamata in arrivo" }, strings().labels).title, "Incoming call");
 });

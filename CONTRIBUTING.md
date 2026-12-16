@@ -1,5 +1,7 @@
 # Development and testing
 
+[Italiano](docs/sviluppo.md) · [User guide](README.md)
+
 NotificationInbox is a standalone Vencord userplugin. The plugin entry point sits at the repository root, so the repository can be cloned directly into `src/userplugins/notificationInbox`. Only the plugin sources and stylesheet are loaded at runtime.
 
 ## How an alert reaches the inbox
@@ -9,6 +11,12 @@ NotificationInbox is a standalone Vencord userplugin. The plugin entry point sit
 3. **Storage** — `history.ts` prepends entries in arrival order, deduplicates messages and calls by their IDs and caps each account at 500 rows. It queues writes and guards against a previous account’s asynchronous load replacing the current view. Storage keys use the form `NotificationInbox:v1:<accountId>`.
 4. **Navigation** — The modal uses Discord’s router. The row opens the recorded message when available. The **#** button omits the message ID. Read state is local to the inbox.
 
+## Language support
+
+English is the default. Keep the Italian dictionary in `i18n.ts` in sync with the English one. TypeScript checks the keys. Use the plugin’s language setting for labels, date formatting, tooltips, accessibility text and search. Store a label key only for text the plugin generated. Display names, messages and Discord-supplied notification titles must pass through unchanged.
+
+Version 1.0.0 stored plain strings. An old call is identifiable by its key, but other old entries can contain arbitrary user text. Preserve these strings instead of trying to infer their meaning.
+
 ## Repeatable checks
 
 Run the following command at the plugin root with Node.js 24. It uses Node’s built-in TypeScript support and test runner. No package installation, Discord credentials or network access are needed.
@@ -17,9 +25,9 @@ Run the following command at the plugin root with Node.js 24. It uses Node’s b
 node --test tests/inbox.test.mjs
 ```
 
-The test module maps Vencord imports to in-memory fixtures. It covers ordering, duplicate events, invalid routes, calls, reactions, threads, reminders, preview limits, account isolation, the history cap, clearing and storage failures. It does not exercise Discord’s live Webpack modules or desktop notification permissions.
+The test module maps Vencord imports to in-memory fixtures. It covers ordering, duplicate events, invalid routes, calls, reactions, threads, reminders, preview limits, account isolation, the history cap, clearing, storage failures, language switching and legacy entries. It does not exercise Discord’s live Webpack modules or desktop notification permissions.
 
-For the desktop build, follow the [installation instructions](README.md#installazione). Run these commands from the **Vencord** root with dependencies installed.
+For the desktop build, follow the [installation instructions](README.md#installation). Run these commands from the **Vencord** root with dependencies installed.
 
 ```sh
 pnpm test:ts
@@ -30,6 +38,7 @@ pnpm build --dev
 
 | Scenario | Expected result |
 | --- | --- |
+| Switch from English to Italiano and back | Labels and timestamps change. The same saved items and read states remain |
 | Receive one eligible DM while another chat is selected | One new row and one badge increment, even if a banner and sound occur together |
 | Disable desktop banners, keep message sounds on, receive a ping | The new row identifies the source |
 | Click a server mention, then use **#** on a different row | The first action targets a message, the second opens the chat |

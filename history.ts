@@ -4,6 +4,8 @@
 import * as DataStore from "@api/DataStore";
 import { React } from "@webpack/common";
 
+import type { Label } from "./i18n";
+
 export interface Entry {
     key: string;
     time: number;
@@ -14,6 +16,9 @@ export interface Entry {
     source: string;
     title: string;
     preview: string;
+    titleKey?: Label;
+    previewKey?: Label;
+    sourceKey?: Label;
 }
 
 const limit = 500;

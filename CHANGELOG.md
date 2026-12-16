@@ -1,8 +1,35 @@
 # Changelog
 
-## 1.0.0
+[English](#english) · [Italiano](#italiano)
+
+## English
+
+### 1.1.0
+
+- English is now the default. Choose **Italiano** in the plugin’s **Language** setting.
+- Localized controls, settings, timestamps, screen reader text and built-in alert labels. Search follows the displayed language.
+- Preserved existing history, read status and original Discord content.
+- Added language and upgrade tests, bilingual guides and a preview for each language.
+
+### 1.0.0
 
 - Added an Italian notification inbox with a server-list bell and **Alt + Shift + N** shortcut.
 - Added direct message navigation, a chat-only fallback, search and unread filters.
 - Added account-specific local history for 500 entries, optional previews and confirmed clearing.
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
+
+## Italiano
+
+### 1.1.0
+
+- L’inglese è la lingua predefinita. Seleziona **Italiano** nell’opzione **Language** del plugin.
+- Tradotti comandi, impostazioni, date, testi per i lettori di schermo ed etichette degli avvisi. La ricerca usa la lingua visualizzata.
+- Conservati cronologia, stato di lettura e contenuti originali di Discord.
+- Aggiunti test per le lingue e l’aggiornamento, guide bilingui e una schermata per ogni lingua.
+
+### 1.0.0
+
+- Prima inbox in italiano con campanella nella barra dei server e scorciatoia **Alt + Maiusc + N**.
+- Apertura del messaggio o della sola chat, ricerca e filtro per gli avvisi da leggere.
+- Cronologia locale di 500 voci per account, anteprime facoltative e conferma della cancellazione.
+- Guide di installazione bilingui, anteprima con dati simulati e test automatici offline.

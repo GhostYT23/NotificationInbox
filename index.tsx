@@ -9,11 +9,16 @@ import definePlugin from "@utils/types";
 import { RenderModalProps } from "@vencord/discord-types";
 import { closeModal, Modal, NavigationRouter, openModal, React, UserStore, useState } from "@webpack/common";
 
-import { capture, settings } from "./capture";
+import { capture, currentStrings, settings } from "./capture";
 import { activate, clearHistory, Entry, markRead, useHistory } from "./history";
+import { localize, strings } from "./i18n";
 
 const modalKey = "vc-notification-inbox";
-const stamp = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const timestampOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" } as const;
+
+function useStrings() {
+    return strings(settings.use(["language"]).language);
+}
 
 function openInbox() {
     if (!UserStore.getCurrentUser()) return;
@@ -27,11 +32,12 @@ function shortcut(e: KeyboardEvent) {
 }
 
 const InboxButton = ErrorBoundary.wrap(() => {
+    const t = useStrings();
     const { items } = useHistory();
     const count = items.filter(e => !e.read).length;
     return (
         <div className="vc-ni-anchor">
-            <button type="button" className="vc-ni-bell" aria-label={`Inbox notifiche, ${count} da leggere`} title="Inbox notifiche · Alt + Maiusc + N" onClick={openInbox}>
+            <button type="button" className="vc-ni-bell" aria-label={`${t.inbox}, ${count} ${t.unread}`} title={`${t.inbox} · ${t.shortcut}`} onClick={openInbox}>
                 <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7ZM10 20a2.5 2.5 0 0 0 4 0" />
                 </svg>
@@ -42,7 +48,11 @@ const InboxButton = ErrorBoundary.wrap(() => {
 }, { noop: true });
 
 const Inbox = ErrorBoundary.wrap((props: RenderModalProps) => {
-    const { items, loading, error, account } = useHistory();
+    const t = useStrings();
+    const stamp = React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
+    const history = useHistory();
+    const { loading, error, account } = history;
+    const items = React.useMemo(() => history.items.map(e => localize(e, t.labels)), [history.items, t]);
     const [query, setQuery] = useState("");
     const [unread, setUnread] = useState(false);
     const [confirm, setConfirm] = useState(false);
@@ -69,40 +79,40 @@ const Inbox = ErrorBoundary.wrap((props: RenderModalProps) => {
     }
 
     return (
-        <Modal {...props} size="lg" title="Inbox notifiche" subtitle={`${count} da leggere · Più recenti in alto`}>
-            <div className="vc-ni">
+        <Modal {...props} size="lg" title={t.inbox} subtitle={`${count} ${t.unread} · ${t.order}`}>
+            <div className="vc-ni" lang={t.locale}>
                 <div className="vc-ni-tools">
-                    <input type="search" aria-label="Cerca nelle notifiche" placeholder="Cerca persona, server o messaggio" value={query} onChange={e => setQuery(e.target.value)} />
-                    <button type="button" aria-pressed={unread} onClick={() => setUnread(!unread)}>Solo da leggere</button>
+                    <input type="search" aria-label={t.search} placeholder={t.placeholder} value={query} onChange={e => setQuery(e.target.value)} />
+                    <button type="button" aria-pressed={unread} onClick={() => setUnread(!unread)}>{t.unreadOnly}</button>
                 </div>
-                {error && <div role="alert">Problema con l’archivio locale. La cronologia potrebbe essere incompleta.</div>}
-                {failed && <div role="alert">Discord non ha aperto la destinazione. Prova il pulsante del canale.</div>}
+                {error && <div role="alert">{t.storageError}</div>}
+                {failed && <div role="alert">{t.navigationError}</div>}
                 <div className="vc-ni-list">
                     {!filtered.length && <div className="vc-ni-empty">
-                        {loading ? "Caricamento…" : !items.length ? "Le nuove notifiche compariranno qui." : needle ? "Nessun risultato." : "Hai letto tutto."}
+                        {loading ? t.loading : !items.length ? t.empty : needle ? t.noResults : t.caughtUp}
                     </div>}
                     {filtered.map(e => (
                         <div key={e.key} className="vc-ni-row" data-new={!e.read}>
                             <button type="button" className="vc-ni-entry" onClick={() => go(e)}>
                                 <span className="vc-ni-line">
                                     <strong dir="auto">{e.title}</strong>
-                                    <time title={new Date(e.time).toLocaleString("it-IT")}>{stamp.format(e.time)}</time>
+                                    <time title={new Date(e.time).toLocaleString(t.locale)}>{stamp.format(e.time)}</time>
                                 </span>
                                 <span className="vc-ni-source" dir="auto">{e.source}</span>
                                 {e.preview && <span className="vc-ni-preview" dir="auto">{e.preview}</span>}
                             </button>
-                            {e.messageId && <button type="button" className="vc-ni-channel" title="Apri solo la chat" aria-label={`Apri solo la chat · ${e.source}`} onClick={() => go(e, true)}>#</button>}
+                            {e.messageId && <button type="button" className="vc-ni-channel" title={t.openChat} aria-label={`${t.openChat} · ${e.source}`} onClick={() => go(e, true)}>#</button>}
                         </div>
                     ))}
                 </div>
                 <div className="vc-ni-tools vc-ni-footer">
                     {confirm ? <>
-                        <span>Eliminare tutta la cronologia locale?</span>
-                        <button type="button" onClick={() => setConfirm(false)}>Annulla</button>
-                        <button type="button" className="vc-ni-danger" onClick={() => { clearHistory(); setConfirm(false); }}>Elimina tutto</button>
+                        <span>{t.confirm}</span>
+                        <button type="button" onClick={() => setConfirm(false)}>{t.cancel}</button>
+                        <button type="button" className="vc-ni-danger" onClick={() => { clearHistory(); setConfirm(false); }}>{t.deleteAll}</button>
                     </> : <>
-                        <button type="button" disabled={!count || loading} onClick={() => markRead()}>Segna tutte come lette</button>
-                        <button type="button" disabled={!items.length || loading} onClick={() => setConfirm(true)}>Svuota inbox</button>
+                        <button type="button" disabled={!count || loading} onClick={() => markRead()}>{t.markRead}</button>
+                        <button type="button" disabled={!items.length || loading} onClick={() => setConfirm(true)}>{t.clear}</button>
                     </>}
                 </div>
             </div>
@@ -116,7 +126,7 @@ function syncAccount() {
 
 export default definePlugin({
     name: "NotificationInbox",
-    description: "Raccoglie le notifiche in ordine di arrivo. Apri la campanella o premi Alt + Maiusc + N.",
+    get description() { return currentStrings().description; },
     authors: [{ name: "GhostYT23", id: 0n }],
     tags: ["Notifications"],
     dependencies: ["ServerListAPI"],
