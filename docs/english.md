@@ -1,6 +1,6 @@
 # NotificationInbox for Vencord
 
-[Italiano](../README.md) · [Development and testing](../CONTRIBUTING.md) · [MIT](../LICENSE)
+**[Download v1.0.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.0.0.zip)** · [Italiano](../README.md) · [Development and testing](../CONTRIBUTING.md) · [MIT](../LICENSE)
 
 Heard a ping but missed the banner? Open the bell below Home or press **Alt + Shift + N** while Discord has focus. The newest notification appears first. Click a row to jump to the message, or **#** to open its chat without targeting a message. The interface is in Italian.
 
@@ -20,7 +20,7 @@ git clone https://github.com/GhostYT23/NotificationInbox.git src/userplugins/not
 pnpm build --dev
 ```
 
-For a ZIP installation, replace the plugin clone step with extraction. Check that the entry point is exactly `Vencord/src/userplugins/notificationInbox/index.tsx` before building.
+For a ZIP installation, skip the plugin clone command. Extract the archive, rename `NotificationInbox-1.0.0` to `notificationInbox` and place that folder in `Vencord/src/userplugins/`. Check that the entry point is exactly `Vencord/src/userplugins/notificationInbox/index.tsx` before building.
 
 If this is your first time using this source build, quit Discord completely, run `pnpm inject` from the Vencord directory and select your Discord installation. Keep that directory in place. Start Discord, enable **NotificationInbox** in **User Settings → Vencord → Plugins** and restart to apply the patches.
 

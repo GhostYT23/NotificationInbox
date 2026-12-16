@@ -1,6 +1,6 @@
 # NotificationInbox
 
-[Italiano](#installazione) · [English guide](docs/english.md) · [Test e sviluppo](CONTRIBUTING.md) · [MIT](LICENSE)
+**[Scarica v1.0.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.0.0.zip)** · [Installazione](#installazione) · [English guide](docs/english.md) · [Test e sviluppo](CONTRIBUTING.md) · [MIT](LICENSE)
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
 
@@ -41,7 +41,7 @@ Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Sele
 
 ### Se hai scaricato lo ZIP
 
-Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+Lo [ZIP della release v1.0.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.0.0.zip) contiene la cartella `NotificationInbox-1.0.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
 
 ### Attivazione
 
@@ -90,6 +90,7 @@ Con lo ZIP sostituisci la cartella del plugin e ricompila. Per rimuoverlo, svuot
 
 | Problema | Controllo |
 | --- | --- |
+| Git segnala un errore relativo a SHA-256 | Aggiorna Git oppure usa lo ZIP della release. |
 | Il plugin non appare | Controlla il percorso di `index.tsx` e l’esito di `pnpm build --dev`. Verifica che `pnpm inject` sia stato eseguito dalla stessa copia di Vencord. |
 | La campanella è nascosta | Prova **Alt + Maiusc + N** con Discord attivo e disattiva temporaneamente i temi che modificano la barra dei server. |
 | Mancano alcuni avvisi | Controlla le impostazioni del canale e riprova dopo un riavvio completo. Gli aggiornamenti di Discord possono cambiare gli eventi interni. |
