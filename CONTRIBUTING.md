@@ -1,0 +1,49 @@
+# Development and testing
+
+NotificationInbox is a standalone Vencord userplugin. The plugin entry point sits at the repository root, so the repository can be cloned directly into `src/userplugins/notificationInbox`. Only the plugin sources and stylesheet are loaded at runtime.
+
+## How an alert reaches the inbox
+
+1. **Capture** — `index.tsx` listens for `RPC_NOTIFICATION_CREATE` and incoming call events. Two Vencord replacements observe Discord’s selected-channel sound and popup paths in `NotificationStore`. Both keep the original receiver, arguments and return value. The plugin does not subscribe to the entire incoming message stream.
+2. **Destination** — `capture.ts` converts supported payloads to a short title, source, preview and destination IDs. The generic push handler extracts channel routes and the UI builds its own internal path. It never navigates to a raw URL from an event.
+3. **Storage** — `history.ts` prepends entries in arrival order, deduplicates messages and calls by their IDs and caps each account at 500 rows. It queues writes and guards against a previous account’s asynchronous load replacing the current view. Storage keys use the form `NotificationInbox:v1:<accountId>`.
+4. **Navigation** — The modal uses Discord’s router. The row opens the recorded message when available. The **#** button omits the message ID. Read state is local to the inbox.
+
+## Repeatable checks
+
+Run the following command at the plugin root with Node.js 24. It uses Node’s built-in TypeScript support and test runner. No package installation, Discord credentials or network access are needed.
+
+```sh
+node --test tests/inbox.test.mjs
+```
+
+The test module maps Vencord imports to in-memory fixtures. It covers ordering, duplicate events, invalid routes, calls, reactions, threads, reminders, preview limits, account isolation, the history cap, clearing and storage failures. It does not exercise Discord’s live Webpack modules or desktop notification permissions.
+
+For the desktop build, follow the [installation instructions](README.md#installazione). Run these commands from the **Vencord** root with dependencies installed.
+
+```sh
+pnpm test:ts
+pnpm build --dev
+```
+
+### Manual smoke test
+
+| Scenario | Expected result |
+| --- | --- |
+| Receive one eligible DM while another chat is selected | One new row and one badge increment, even if a banner and sound occur together |
+| Disable desktop banners, keep message sounds on, receive a ping | The new row identifies the source |
+| Click a server mention, then use **#** on a different row | The first action targets a message, the second opens the chat |
+| Toggle unread filtering and type a search term | Both filters apply to the same list |
+| Disable previews and receive a new message | Its text is absent. Existing previews remain until cleared |
+| Restart, switch accounts and switch back | Each account shows its own saved history |
+| Cancel clearing, then confirm clearing | Cancel preserves all rows. Confirm removes them for that account |
+
+### Compatibility baseline
+
+The initial build used [Vencord 1.15.22 at a272554](https://github.com/Vendicated/Vencord/commit/a27255465f7c22389c6347a666dce4d70153e520). During development, the notification replacements were checked against one Discord web Stable module with simulated dependencies across 256 combinations of settings and state. A separate Chromium harness exercised the React interface and IndexedDB with fictional users and simulated routing. The preview comes from that harness. These one-time checks are separate from the included Node tests. No signed-in Discord session was used.
+
+Discord can change event names, payloads and internal sound paths. When updating a patch, verify that it still matches the intended call, preserves Discord’s normal behavior and produces one row per message. Do not commit Discord bundles, private messages, tokens or local storage dumps.
+
+## Reporting problems
+
+Include the operating system, Vencord revision, alert type, focus state, whether sound or a banner appeared, and a short reproduction. Redact personal content from screenshots and logs. For changes, add a focused regression test where possible and describe which manual checks you performed.

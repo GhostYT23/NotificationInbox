@@ -1,0 +1,103 @@
+# NotificationInbox
+
+[Italiano](#installazione) · [English guide](docs/english.md) · [Test e sviluppo](CONTRIBUTING.md) · [MIT](LICENSE)
+
+**Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
+
+NotificationInbox è un plugin indipendente per [Vencord](https://github.com/Vendicated/Vencord). L’interfaccia è in italiano.
+
+![Anteprima con dati simulati. La campanella mostra quattro avvisi. La lista include una chiamata, una reazione, un DM e un messaggio di un server.](docs/preview.png)
+
+*Anteprima del componente in un ambiente di prova con dati fittizi. Il tema di Discord può modificarne l’aspetto.*
+
+## Installazione
+
+**Serve una build da sorgente di Vencord.** L’installer standard di Vencord non carica direttamente i file TypeScript. Le istruzioni seguenti si riferiscono a Discord desktop. Le modifiche al client possono violare i [termini di Discord](https://discord.com/terms).
+
+### Se compili già Vencord
+
+Dalla cartella principale di Vencord esegui questi comandi una sola volta per installare il plugin.
+
+```sh
+git clone https://github.com/GhostYT23/NotificationInbox.git src/userplugins/notificationInbox
+pnpm build --dev
+```
+
+Se hai già collegato Discord a questa copia dei sorgenti, passa all’[attivazione](#attivazione). Se è il primo collegamento, chiudi Discord anche dall’area di notifica ed esegui `pnpm inject`.
+
+### Se usi Vencord standard
+
+Installa [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/) 22 o successivo e [pnpm](https://pnpm.io/installation). Apri un terminale nella cartella in cui vuoi conservare Vencord.
+
+```sh
+git clone https://github.com/Vendicated/Vencord.git
+cd Vencord
+pnpm install --frozen-lockfile
+git clone https://github.com/GhostYT23/NotificationInbox.git src/userplugins/notificationInbox
+pnpm build --dev
+```
+
+Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Seleziona la tua installazione di Discord. Conserva la cartella Vencord nella stessa posizione perché il client usa la build locale.
+
+### Se hai scaricato lo ZIP
+
+Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+
+### Attivazione
+
+1. Riapri Discord e vai in **Impostazioni utente → Vencord → Plugin**.
+2. Cerca **NotificationInbox**, attivalo e riavvia Discord per applicare le patch.
+3. Per provarlo, apri un altro canale e fatti inviare un DM con le notifiche abilitate. Controlla la campanella e clicca la prima riga.
+
+## Come si usa
+
+| Comando | Risultato |
+| --- | --- |
+| Campanella o **Alt + Maiusc + N** | Apre l’inbox con Discord in primo piano. Il badge conta le voci da leggere. |
+| Clic su una riga | Apre il messaggio, quando ha un ID, oppure la chat o il server. Una chiamata si apre in chat senza rispondere. |
+| **#** | Apre solo la chat. Utile se il messaggio è stato eliminato. |
+| Cerca / Solo da leggere | Filtra per autore, server, canale, anteprima o stato di lettura. |
+| Segna tutte come lette | Aggiorna tutte le voci dell’inbox, comprese quelle nascoste dal filtro. |
+| Svuota inbox → Elimina tutto | Cancella la cronologia locale dell’account corrente, anche se è attivo un filtro. |
+
+Lo stato di lettura dell’inbox è indipendente da quello di Discord. Aprire un canale può comunque segnarlo come letto nel client.
+
+## Quali avvisi raccoglie
+
+- Messaggi che Discord seleziona per le notifiche, inclusi DM, gruppi, menzioni e canali impostati su tutti i messaggi. Comprende il percorso del suono senza banner e il suono dedicato alla chat aperta.
+- Chiamate in arrivo che squillano per il tuo account, reazioni notificate, promemoria, nuove discussioni, eventi e altri avvisi per cui il client fornisce una destinazione. Alcuni avvisi sugli amici aprono la sezione Amici.
+- La registrazione inizia con il plugin attivo e Discord aperto. Non recupera notifiche precedenti, avvisi ricevuti soltanto sul telefono, eventi bloccati a monte o suoni come ingresso e uscita da una chat vocale.
+- Discord può generare un evento anche con audio disattivato. La presenza di una voce non dimostra che dagli altoparlanti sia uscito un suono.
+
+## Privacy e conservazione
+
+Il plugin salva le ultime **500 voci per account** nel DataStore locale di Vencord, basato su IndexedDB. Conserva orario, stato di lettura, origine, titolo, identificativi per la navigazione e, per impostazione predefinita, un’anteprima di massimo 180 caratteri. Non invia la cronologia a servizi esterni.
+
+Le anteprime possono restare visibili dopo la cancellazione del messaggio originale. Chi ha accesso al profilo locale potrebbe leggerle. Per evitare nuove anteprime, disattiva l’opzione nell’ingranaggio di **NotificationInbox**. Per rimuovere quelle esistenti, usa **Svuota inbox**. Disattivare il plugin o uscire dall’account non cancella l’archivio.
+
+## Aggiornamento e rimozione
+
+Per aggiornare un’installazione fatta con Git, dalla radice di Vencord esegui i comandi seguenti e riavvia Discord.
+
+```sh
+git -C src/userplugins/notificationInbox pull --ff-only
+pnpm build --dev
+```
+
+Con lo ZIP sostituisci la cartella del plugin e ricompila. Per rimuoverlo, svuota prima l’inbox se vuoi eliminare i dati, disattiva il plugin, sposta la cartella fuori da `src/userplugins`, ricompila e riavvia.
+
+## Risoluzione dei problemi
+
+| Problema | Controllo |
+| --- | --- |
+| Il plugin non appare | Controlla il percorso di `index.tsx` e l’esito di `pnpm build --dev`. Verifica che `pnpm inject` sia stato eseguito dalla stessa copia di Vencord. |
+| La campanella è nascosta | Prova **Alt + Maiusc + N** con Discord attivo e disattiva temporaneamente i temi che modificano la barra dei server. |
+| Mancano alcuni avvisi | Controlla le impostazioni del canale e riprova dopo un riavvio completo. Gli aggiornamenti di Discord possono cambiare gli eventi interni. |
+| La riga non trova il messaggio | Prova **#**. Il messaggio potrebbe essere stato eliminato oppure potresti aver perso l’accesso. |
+| Errore dell’archivio | Controlla lo spazio disponibile e i permessi di archiviazione del profilo. Le ultime voci potrebbero essere presenti soltanto in memoria. |
+
+Per segnalare un problema, indica versione di Vencord, sistema operativo, tipo di avviso e passaggi per riprodurlo. Oscura i contenuti privati. Consulta le [note tecniche](CONTRIBUTING.md) per i test e i limiti delle verifiche.
+
+## Licenza
+
+Il codice originale e la documentazione di NotificationInbox sono distribuiti con [licenza MIT](LICENSE). Vencord è un progetto separato con [licenza GPL-3.0-or-later](https://github.com/Vendicated/Vencord/blob/main/LICENSE). Questo repository non distribuisce build di Vencord né il codice del client Discord.
