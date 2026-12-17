@@ -1,6 +1,6 @@
 # NotificationInbox for Vencord
 
-**[Download v1.2.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
+**[Download v1.2.3 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.3.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
 **Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
 
@@ -18,11 +18,15 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ### Windows with Vencord or Orion already installed
 
-1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.3.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
 2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
 3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
 
-The script uses Windows Script Host. Before closing Discord it checks the package and the link to `%APPDATA%\Vencord\dist`, stages the change and verifies a backup. It edits only `renderer.js` in the existing build. It preserves Orion, `dist.orion-backup`, themes and settings. Each change creates a separate copy at `%APPDATA%\Vencord\dist.notificationInbox-backup\copy-…\renderer.js`.
+**Optional compatibility check.** Leave your preferred Discord client open and double-click `CHECK.cmd`. It checks compatibility without closing Discord or changing files. If it prints `Ready for INSTALL.cmd`, you can run the install script.
+
+The script reads Discord’s link to Vencord. It recognizes the standard AppData build, source checkouts linked with `pnpm inject` and locations set through `VENCORD_USER_DATA_DIR` or `DISCORD_USER_DATA_DIR`. If it reports `source / pnpm inject`, it leaves any unused AppData copy alone. Building Vencord again can remove the plugin. Run `INSTALL.cmd` again or integrate the plugin into your source build as described below.
+
+Before closing Discord the script checks the package, stages the change and verifies a backup. It edits only `dist\renderer.js` in the active build. It preserves Orion, `dist.orion-backup`, themes and settings. Backups are under the active Vencord folder in `dist.notificationInbox-backup` or, for source builds, `dist\notificationInbox-backup`.
 
 It supports recognized Discord Stable, PTB and Canary installations under `%LOCALAPPDATA%`. It reopens previously running clients. If all clients are closed and exactly one is compatible, it starts that one. If several are compatible, start the one you want first. Wait for any updates to finish before retrying. For unrecognized builds or systems with Windows Script Host disabled, use the source instructions.
 
@@ -59,7 +63,7 @@ Quit Discord completely, run `pnpm inject` from the same directory and select yo
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.2.2](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.2.2` to `notificationInbox`.
+1. Extract [NotificationInbox v1.2.3](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.3.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.2.3` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
@@ -99,7 +103,7 @@ A preview may survive deletion of the original message. Anyone with access to th
 
 **Windows scripts.** Run the new release’s `INSTALL.cmd` to update. Run it again if an Orion or Vencord update replaces the file. An identical install leaves Discord running. Double-click `UNINSTALL.cmd` to remove only this plugin and restart Discord. History stays on your device. Use **Clear inbox** before uninstalling to delete it.
 
-If final verification fails, the script attempts to restore the previous file. If Discord stops opening, quit it completely including the tray icon. Copy `renderer.js` from the backup printed by the script into `%APPDATA%\Vencord\dist`. Use only the backup made just before the change, for the same Vencord version.
+If final verification fails, the script attempts to restore the previous file. If Discord stops opening, quit it completely including the tray icon. Copy `renderer.js` from the backup printed by the script into the `dist` directory of the same Vencord build. Use only the backup made just before the change, for the same Vencord version.
 
 For Git installations, run these commands from the Vencord root and restart Discord.
 
@@ -114,6 +118,7 @@ For source builds from a ZIP, replace the plugin folder, rebuild and restart. To
 
 | Problem | What to check |
 | --- | --- |
+| No verified Vencord link | Restart Discord after updates, then run `CHECK.cmd`. If it fails, include the error in the [installation form](https://github.com/GhostYT23/NotificationInbox/issues/new?template=02-setup-en.yml) after removing personal paths. |
 | “VBArray expected” or “Prevista VBArray” at step 1 | Extract v1.2.1 or later into a fresh folder and run its `INSTALL.cmd`. Replace the entire package, including `windows/setup.js`. No uninstall or backup restore is needed. |
 | Git reports a SHA-256 error | Update Git or use the ZIP download. |
 | Plugin missing | On Windows check whether an update replaced the file. Try `INSTALL.cmd` again. For source builds check the path to `index.tsx` and the build output. Confirm that Discord uses the same checkout you built. |

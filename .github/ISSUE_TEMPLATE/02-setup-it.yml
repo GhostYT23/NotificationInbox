@@ -19,6 +19,7 @@ body:
         - INSTALL.cmd (prima installazione)
         - INSTALL.cmd (aggiornamento)
         - UNINSTALL.cmd
+        - CHECK.cmd
         - Compilazione dai sorgenti
         - Altro
     validations:
@@ -37,7 +38,7 @@ body:
     attributes:
       label: Dove si è fermato?
       description: Indica il numero dell’ultimo passaggio o il comando, cosa hai provato e se Discord si è riaperto.
-        Segnala eventuali aggiornamenti recenti.
+        Indica gli aggiornamenti recenti e il risultato di CHECK.cmd se disponibile.
     validations:
       required: true
   - type: textarea

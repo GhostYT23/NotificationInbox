@@ -4,6 +4,12 @@
 
 ## English
 
+### 1.2.3
+
+- Windows scripts now follow Discord’s active Vencord installation, including verified source checkouts linked with `pnpm inject`.
+- Added a read-only `CHECK.cmd` and checks for conflicting builds before replacement.
+- Added English and Italian forms for bugs, setup, feature requests and questions.
+
 ### 1.2.2
 
 - Aligned the bell with Home and the server icons. The button follows Discord’s server list width, avatar size and row spacing.
@@ -33,6 +39,12 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.2.3
+
+- Gli script Windows riconoscono la copia di Vencord usata da Discord, inclusi i sorgenti verificati e collegati con `pnpm inject`.
+- Aggiunti `CHECK.cmd` per la sola verifica e controlli sulle build in conflitto prima della sostituzione.
+- Aggiunti moduli in inglese e italiano per bug, installazione, proposte e domande.
 
 ### 1.2.2
 

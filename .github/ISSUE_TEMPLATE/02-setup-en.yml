@@ -18,6 +18,7 @@ body:
         - INSTALL.cmd (first install)
         - INSTALL.cmd (update)
         - UNINSTALL.cmd
+        - CHECK.cmd
         - Source build
         - Other
     validations:
@@ -36,7 +37,7 @@ body:
     attributes:
       label: Where did it stop?
       description: Include the last step number or command, what you tried and whether Discord reopened. Mention
-        any recent updates.
+        any recent updates and the result of CHECK.cmd if available.
     validations:
       required: true
   - type: textarea
