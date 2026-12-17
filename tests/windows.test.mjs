@@ -399,3 +399,36 @@ test("ambiguous startup or another plugin inserted inside our block stops setup 
         assert.equal(result.renderer, original);
     }
 });
+
+test("preflight and installation share the same package check before invoking setup", () => {
+    for (const script of ["CHECK.cmd", "INSTALL.cmd"]) {
+        const source = read(script);
+        const verify = source.indexOf('call "windows\\verify.cmd"');
+        assert.ok(verify >= 0 && verify < source.indexOf("//E:JScript"));
+        assert.match(source.slice(verify), /^call "windows\\verify.cmd"\s+if errorlevel 1 goto :incomplete/);
+    }
+    assert.match(read("windows/verify.cmd"), /certutil\.exe.*plugin\.txt.*SHA256.*plugin\.sha256/);
+});
+
+test("both Windows commands reject a damaged or incomplete ZIP before running setup",
+    { skip: process.platform !== "win32" }, () => {
+        const temp = mkdtempSync(path.join(tmpdir(), "notification inbox package-"));
+        try {
+            mkdirSync(path.join(temp, "windows"));
+            for (const file of ["CHECK.cmd", "INSTALL.cmd", "windows/verify.cmd"]) {
+                writeFileSync(path.join(temp, file), read(file));
+            }
+            // An inert stub ensures the test cannot stop a real Discord client.
+            writeFileSync(path.join(temp, "windows/setup.js"), 'WScript.Echo("SETUP_REACHED");');
+            writeFileSync(path.join(temp, "windows/plugin.txt"), payload + "changed");
+            for (const checksum of [false, true]) {
+                if (checksum) writeFileSync(path.join(temp, "windows/plugin.sha256"), read("windows/plugin.sha256"));
+                for (const command of ["CHECK.cmd", "INSTALL.cmd"]) {
+                    assert.throws(() => execFileSync(process.env.ComSpec, ["/d", "/c", command], {
+                        cwd: temp, input: "x\r\n", encoding: "utf8", timeout: 30000
+                    }), error => error.status === 1 && /Package incomplete/.test(error.stdout) &&
+                        !/SETUP_REACHED|Ready for INSTALL/.test(error.stdout));
+                }
+            }
+        } finally { rmSync(temp, { recursive: true, force: true }); }
+    });

@@ -22,9 +22,8 @@ if not defined APPDATA goto :missing_vencord
 if not defined LOCALAPPDATA goto :missing_vencord
 echo  [1/5] Checking %ACTION% files and your Vencord build...
 if /I "%ACTION%"=="uninstall" goto :run
-if not exist "windows\plugin.txt" goto :incomplete
-if not exist "windows\plugin.sha256" goto :incomplete
-"%SYS%\certutil.exe" -hashfile "windows\plugin.txt" SHA256 | "%SystemRoot%\System32\findstr.exe" /I /L /X /G:"windows\plugin.sha256" >nul
+if not exist "windows\verify.cmd" goto :incomplete
+call "windows\verify.cmd"
 if errorlevel 1 goto :incomplete
 
 :run
