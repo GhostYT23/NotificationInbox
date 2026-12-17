@@ -40,7 +40,7 @@ Dopo le modifiche a sorgenti, CSS o `windows/bridge.template.txt`, esegui `node 
 
 Il file batch richiama `windows/setup.js` con il motore JScript di Windows. Il codice cerca un solo punto di inserimento prima dell’avvio del gestore dei plugin. La rimozione elimina il blocco delimitato dai marcatori. Mantieni il file di configurazione compatibile con JScript classico.
 
-Le prove sui file pubblicati di Vencord 1.15.22 e Orion v4.11.7 hanno verificato la sintassi dopo la modifica, la reinstallazione e il ripristino byte per byte. I test Node simulano i servizi Windows. Chiusura e riapertura di Discord su Windows reale restano da verificare.
+Le prove sui file pubblicati di Vencord 1.15.22 e Orion v4.11.7 hanno verificato la sintassi dopo la modifica, la reinstallazione e il ripristino byte per byte. Su Windows i test usano Windows Script Host, ADO e MSXML per leggere un file ASAR di prova e controllare la scrittura in UTF-8. GitHub Actions esegue questa verifica su Windows. I test dei processi simulano Discord. Chiusura e riapertura di Discord su Windows reale restano da verificare.
 
 ### Verifica manuale
 

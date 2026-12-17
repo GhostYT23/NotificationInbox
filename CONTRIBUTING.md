@@ -40,7 +40,7 @@ After editing sources, CSS or `windows/bridge.template.txt`, run `node windows/b
 
 The batch file runs `windows/setup.js` with Windows JScript. It looks for a unique insertion point before the plugin manager starts. Uninstall strips the marked block. Keep the setup helper compatible with classic JScript.
 
-Checks on published Vencord 1.15.22 and Orion v4.11.7 renderer files covered syntax after insertion, repeat installation and byte-for-byte restoration. Node tests simulate Windows services. Closing and reopening Discord on Windows still needs a native test.
+Checks on published Vencord 1.15.22 and Orion v4.11.7 renderer files covered syntax after insertion, repeat installation and byte-for-byte restoration. On Windows, the test suite uses real Windows Script Host, ADO and MSXML to read a binary ASAR fixture and verify a staged UTF-8 file. GitHub Actions runs this check on Windows. The process tests simulate Discord. Closing and reopening Discord on Windows still needs a native test.
 
 ### Manual smoke test
 

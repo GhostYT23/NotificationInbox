@@ -4,6 +4,11 @@
 
 ## English
 
+### 1.2.1
+
+- Fixed “VBArray expected” during Windows setup and removal. The script now reads the Discord loader through MSXML and still checks the full path to Vencord.
+- Added a regression test with a binary loader and a Windows Script Host check for native file handling.
+
 ### 1.2.0
 
 - Added `INSTALL.cmd` and `UNINSTALL.cmd` for compatible Windows Vencord installations, including Orion.
@@ -24,6 +29,11 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.2.1
+
+- Corretto l’errore «Prevista VBArray» durante l’installazione e la rimozione su Windows. Lo script legge il file di avvio di Discord con MSXML e continua a verificare il percorso completo di Vencord.
+- Aggiunti un test di regressione con un file binario e una prova di lettura e scrittura con Windows Script Host.
 
 ### 1.2.0
 

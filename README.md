@@ -1,6 +1,6 @@
 # NotificationInbox for Vencord
 
-**[Download v1.2.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [MIT](LICENSE)
+**[Download v1.2.1 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.1.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 **Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
 
@@ -18,7 +18,7 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ### Windows with Vencord or Orion already installed
 
-1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.1.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
 2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
 3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
 
@@ -59,7 +59,7 @@ Quit Discord completely, run `pnpm inject` from the same directory and select yo
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.2.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.2.0` to `notificationInbox`.
+1. Extract [NotificationInbox v1.2.1](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.1.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.2.1` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
@@ -114,6 +114,7 @@ For source builds from a ZIP, replace the plugin folder, rebuild and restart. To
 
 | Problem | What to check |
 | --- | --- |
+| “VBArray expected” or “Prevista VBArray” at step 1 | Extract v1.2.1 or later into a fresh folder and run its `INSTALL.cmd`. Replace the entire package, including `windows/setup.js`. No uninstall or backup restore is needed. |
 | Git reports a SHA-256 error | Update Git or use the ZIP download. |
 | Plugin missing | On Windows check whether an update replaced the file. Try `INSTALL.cmd` again. For source builds check the path to `index.tsx` and the build output. Confirm that Discord uses the same checkout you built. |
 | Bell hidden | Try **Alt + Shift + N** with Discord focused. Temporarily disable themes that change the server list. |
