@@ -65,9 +65,29 @@ function orderVersions(a, b) {
     return 0;
 }
 
-function pointsTo(text, target) {
-    var path = target.replace(/\\/g, "\\\\").replace(/&/g, "\\u0026");
-    return text.toLowerCase().indexOf('require("' + path.toLowerCase() + '")') >= 0;
+// Vencord Installer embeds a JSON-quoted UTF-8 path in its ASAR loader.
+// Decode the literal only. Never evaluate script or pass the path to cmd.
+function loaderRoot(bytes) {
+    var pattern = /require\(\s*"((?:[^"\\]|\\\\|\\u0026|\\\/)*)"\s*\)/g;
+    var match = pattern.exec(bytes);
+    if (!match || pattern.exec(bytes)) return "";
+    var target;
+    try {
+        target = decodeURIComponent(escape(match[1])).replace(/\\(\\|u0026|\/)/g, function (_, code) {
+            return code === "u0026" ? "&" : "\\";
+        }).replace(/\//g, "\\");
+    } catch (e) { return ""; }
+    if (!/^[A-Za-z]:\\/.test(target) || !/\\dist\\patcher\.js$/i.test(target)) return "";
+    var parts = target.substring(3).split("\\");
+    if (parts.length < 3) return "";
+    for (var i = 0; i < parts.length; i++) {
+        if (!parts[i] || /[\x00-\x1f<>:"|?*]|[. ]$/.test(parts[i])) return "";
+    }
+    return target.substring(0, target.length - "\\dist\\patcher.js".length);
+}
+
+function samePath(a, b) {
+    return !!a && !!b && a.toLowerCase() === b.toLowerCase();
 }
 
 // app.asar starts with a binary header containing NULs. Inspect the small
@@ -124,13 +144,11 @@ function writeNew(path, text) {
 }
 
 function windowsMain(action) {
-    check(action === "install" || action === "uninstall", "Use INSTALL.cmd or UNINSTALL.cmd.");
+    check(action === "install" || action === "uninstall" || action === "check", "Use CHECK.cmd, INSTALL.cmd or UNINSTALL.cmd.");
     var fs = new ActiveXObject("Scripting.FileSystemObject");
     var shell = new ActiveXObject("WScript.Shell"), env = shell.Environment("PROCESS");
-    var root = env("APPDATA") + "\\Vencord", dist = root + "\\dist";
+    var standard = env("APPDATA") + "\\Vencord";
     var local = env("LOCALAPPDATA"), sys = env("SystemRoot") + "\\System32";
-    var live = dist + "\\renderer.js", remove = action === "uninstall";
-    var archive = root + "\\dist.notificationInbox-backup";
     var files = ["renderer.js", "renderer.css", "patcher.js", "preload.js"];
     var i, name;
 
@@ -141,18 +159,6 @@ function windowsMain(action) {
     function folder(path) {
         check(fs.FolderExists(path) && !(fs.GetFolder(path).Attributes & 1024),
             "Missing folder or unsupported directory link: " + path);
-    }
-
-    folder(root);
-    folder(dist);
-    for (i = 0; i < files.length; i++) check(regular(dist + "\\" + files[i]), "Missing or linked Vencord file: " + files[i]);
-    check(fs.GetFile(live).Size < 16777216, "Unexpected renderer size.");
-    var original = readText(live);
-    var next = prepare(original, remove ? "" : readText(fs.GetAbsolutePathName("windows\\plugin.txt")), remove);
-    if (original.indexOf("OrionQuests") >= 0) WScript.Echo("       OrionQuests detected. Keeping the current build.");
-    if (original === next) {
-        WScript.Echo(remove ? "       Already removed." : "       Already installed. No restart needed.");
-        return;
     }
 
     var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
@@ -175,9 +181,23 @@ function windowsMain(action) {
         return result;
     }
 
-    function linked(app) {
+    function linkedRoot(app) {
         var asar = app + "\\resources\\app.asar";
-        return regular(asar) && fs.GetFile(asar).Size < 65536 && pointsTo(readLoader(asar), unescape(encodeURIComponent(dist + "\\patcher.js")));
+        if (!regular(asar) || fs.GetFile(asar).Size >= 65536) return "";
+        return loaderRoot(readLoader(asar));
+    }
+
+    function buildKind(path) {
+        if (samePath(path, standard)) return "AppData";
+        if (samePath(path, env("VENCORD_USER_DATA_DIR"))) return "VENCORD_USER_DATA_DIR";
+        var data = env("DISCORD_USER_DATA_DIR");
+        if (data && samePath(path, fs.GetParentFolderName(data) + "\\VencordData")) return "VencordData";
+        var pkg = path + "\\package.json";
+        if (regular(pkg) && fs.GetFile(pkg).Size < 262144 &&
+            regular(path + "\\scripts\\runInstaller.mjs") && /"name"\s*:\s*"vencord"/i.test(readText(pkg))) {
+            return "source / pnpm inject";
+        }
+        return "";
     }
 
     function newest(path) {
@@ -189,23 +209,63 @@ function windowsMain(action) {
         return versions.length ? path + "\\app-" + versions.sort(orderVersions)[0] : "";
     }
 
-    var running = processes(), launch = [], available = [];
+    var running = processes(), launch = [], available = [], root = "", kind = "";
+    var targets = {}, active = {};
+    for (i = 0; i < running.length; i++) active[running[i].name] = true;
     for (i = 0; i < flavors.length; i++) {
         name = flavors[i];
+        if (running.length && !active[name]) continue;
         var dir = local + "\\" + name;
-        if (!regular(dir + "\\Update.exe")) continue;
+        if (!fs.FolderExists(dir)) continue;
         var app = newest(dir);
-        if (app && regular(app + "\\" + name + ".exe") && linked(app)) available.push(name);
+        var problem = "", candidate = "", type = "";
+        if (!regular(dir + "\\Update.exe")) problem = "Update.exe missing";
+        else if (!app || !regular(app + "\\" + name + ".exe")) problem = "no complete app version";
+        else {
+            candidate = linkedRoot(app);
+            if (!candidate) problem = "no recognized Vencord loader in the latest app version";
+            else {
+                type = buildKind(candidate);
+                if (!type) problem = "unknown Vencord location. Check your source build or VENCORD_USER_DATA_DIR";
+            }
+        }
+        WScript.Echo("       " + name + ": " + (problem || type));
+        if (problem) continue;
+        targets[name] = { root: candidate, kind: type };
+        available.push(name);
     }
-    check(available.length, "No supported Discord installation uses " + dist + ". Check your Vencord setup.");
-    for (i = 0; i < running.length; i++) {
-        name = running[i].name;
-        check(("," + available.join(",") + ",").indexOf("," + name + ",") >= 0 &&
-              linked(fs.GetParentFolderName(running[i].path)), name + " is using another install. Close it and retry.");
-    }
+    check(available.length, "No verified Vencord link. Restart Discord after updates. For a source build, check pnpm inject.");
     if (!running.length) {
         check(available.length === 1, "Multiple Discord versions found. Open the one to restart, then retry.");
         launch.push(available[0]);
+    }
+    root = targets[available[0]].root;
+    kind = targets[available[0]].kind;
+    for (i = 0; i < running.length; i++) {
+        name = running[i].name;
+        check(targets[name] && samePath(targets[name].root, root) &&
+              samePath(linkedRoot(fs.GetParentFolderName(running[i].path)), root),
+              "Running Discord clients and latest versions must use the same Vencord build. Close other clients and retry.");
+    }
+
+    var dist = root + "\\dist", live = dist + "\\renderer.js", remove = action === "uninstall";
+    // Keep source-build backups inside the checkout's ignored dist directory.
+    var backupDir = kind === "source / pnpm inject" ? "dist\\notificationInbox-backup" : "dist.notificationInbox-backup";
+    var archive = root + "\\" + backupDir;
+    folder(root);
+    folder(dist);
+    for (i = 0; i < files.length; i++) check(regular(dist + "\\" + files[i]), "Missing or linked Vencord file: " + files[i]);
+    check(fs.GetFile(live).Size < 16777216, "Unexpected renderer size.");
+    var original = readText(live);
+    var next = prepare(original, remove ? "" : readText(fs.GetAbsolutePathName("windows\\plugin.txt")), remove);
+    if (original.indexOf("OrionQuests") >= 0) WScript.Echo("       OrionQuests detected. Keeping the current build.");
+    if (action === "check") {
+        WScript.Echo("       Compatible build. " + (original === next ? "Already installed." : "Ready for INSTALL.cmd."));
+        return;
+    }
+    if (original === next) {
+        WScript.Echo(remove ? "       Already removed." : "       Already installed. No restart needed.");
+        return;
     }
 
     WScript.Echo(" [2/5] Preparing the new file and verifying the backup...");
@@ -224,7 +284,7 @@ function windowsMain(action) {
 
     function swap(file) {
         // Only fixed relative paths and a locally generated numeric ID enter cmd.
-        var cmd = '"' + sys + '\\cmd.exe" /d /c move /y dist.notificationInbox-backup\\' +
+        var cmd = '"' + sys + '\\cmd.exe" /d /c move /y ' + backupDir + '\\' +
             slot + '\\' + file + ' dist\\renderer.js';
         check(shell.Run(cmd, 0, true) === 0, "Windows could not replace renderer.js.");
     }
@@ -242,6 +302,10 @@ function windowsMain(action) {
         check(!processes().length, "Discord is still running. No files replaced.");
         check(readText(live) === original, "Vencord changed during setup. Please try again.");
         WScript.Echo(" [4/5] Applying " + action + " and reopening Discord...");
+        for (i = 0; i < available.length; i++) {
+            var current = newest(local + "\\" + available[i]);
+            check(current && samePath(linkedRoot(current), root), "Discord changed during setup. Please try again.");
+        }
         swap("new.tmp");
         replaced = true;
         check(readText(live) === next, "Installed file verification failed.");
@@ -278,5 +342,5 @@ if (typeof WScript !== "undefined") {
         WScript.Quit(1);
     }
 } else if (typeof module !== "undefined") {
-    module.exports = { prepare: prepare, orderVersions: orderVersions, pointsTo: pointsTo, windowsMain: windowsMain };
+    module.exports = { prepare: prepare, orderVersions: orderVersions, loaderRoot: loaderRoot, windowsMain: windowsMain };
 }

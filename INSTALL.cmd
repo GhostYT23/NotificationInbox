@@ -18,9 +18,6 @@ if not exist "windows\setup.js" goto :incomplete
 if not exist "%SYS%\cscript.exe" goto :missing_host
 if not defined APPDATA goto :missing_vencord
 if not defined LOCALAPPDATA goto :missing_vencord
-for %%F in (renderer.js renderer.css patcher.js preload.js) do (
-    if not exist "%APPDATA%\Vencord\dist\%%F" goto :missing_vencord
-)
 echo  [1/5] Checking %ACTION% files and your Vencord build...
 if /I "%ACTION%"=="uninstall" goto :run
 if not exist "windows\plugin.txt" goto :incomplete
@@ -54,7 +51,7 @@ goto :failed
 echo  Windows Script Host is unavailable. Use the source build instructions.
 goto :failed
 :missing_vencord
-echo  Missing Vencord desktop files under %%APPDATA%%\Vencord\dist.
+echo  Windows AppData paths are missing.
 echo  This script requires an existing Vencord desktop installation.
 :failed
 color 0C

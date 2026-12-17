@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "windows/**"
+      - "*.cmd"
       - "tests/windows.test.mjs"
       - ".github/workflows/windows-reader.yml"
 permissions:

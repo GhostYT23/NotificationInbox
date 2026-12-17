@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { win32 as path } from "node:path";
 import { test } from "node:test";
@@ -21,7 +21,7 @@ var Vencord=(()=>{
 })();`;
 const ctx = vm.createContext({});
 vm.runInContext(helper, ctx);
-const { prepare, orderVersions, pointsTo } = ctx;
+const { prepare, orderVersions, loaderRoot } = ctx;
 
 test("bundled plugin matches its checksum and only adds one reversible block", () => {
     assert.equal(createHash("sha256").update(payload).digest("hex"), read("windows/plugin.sha256").trim());
@@ -43,8 +43,12 @@ test("unknown, damaged and already compiled builds are left alone", () => {
 test("Windows target detection compares the full path and sorts numeric versions", () => {
     const target = "C:\\Users\\A & B\\Vencord\\dist\\patcher.js";
     const loader = "require(" + JSON.stringify(target).replaceAll("&", "\\u0026") + ")";
-    assert.ok(pointsTo(loader, target));
-    assert.ok(!pointsTo(loader, target.replace("Vencord", "VencordDev")));
+    assert.equal(loaderRoot(loader), path.dirname(path.dirname(target)));
+    assert.equal(loaderRoot('require("D:/Dev/Vencord/dist/patcher.js")'), "D:\\Dev\\Vencord");
+    assert.equal(loaderRoot(loader + loader), "");
+    for (const bad of ["D:\\..\\repo", "repo", "C:\\bad.\\repo", "\\\\host\\share", "C:\\bad:stream"]) {
+        assert.equal(loaderRoot(loaderBytes(bad + "\\dist\\patcher.js").toString("latin1")), "");
+    }
     assert.equal(["1.0.9", "1.0.10"].sort(orderVersions)[0], "1.0.10");
 });
 
@@ -126,7 +130,7 @@ test("read the binary loader without JScript VBArray, including NULs and UTF-8",
     vm.runInContext(helper, windows);
     const bytes = windows.readLoader("app.asar");
     assert.equal(bytes, files.get("app.asar").toString("latin1"));
-    assert.ok(windows.pointsTo(bytes, Buffer.from(samplePath).toString("latin1")));
+    assert.equal(windows.loaderRoot(bytes), path.dirname(path.dirname(samplePath)));
 });
 
 // Exercise real COM types on Windows without opening or closing any client.
@@ -139,32 +143,71 @@ test("Windows Script Host reads the ASAR with native COM objects", { skip: proce
         writeFileSync(path.join(temp, "app.asar"), loaderBytes(samplePath));
         writeFileSync(path.join(temp, "probe.js"), helper.split(marker)[0] + `
             var bytes = readLoader("app.asar");
-            check(pointsTo(bytes, unescape(encodeURIComponent(WScript.Arguments(0)))), "Missing path");
-            check(!pointsTo(bytes, "another path"), "Unexpected match");
+            check(loaderRoot(bytes) === WScript.Arguments(1), "Missing path");
+            check(!loaderRoot(bytes + bytes), "Unexpected match");
             writeNew("staged.tmp", WScript.Arguments(0));
             check(readText("staged.tmp") === WScript.Arguments(0), "Staging failed");
             WScript.Echo("OK");
         `, "ascii");
         const output = execFileSync(path.join(process.env.SystemRoot, "System32", "cscript.exe"),
-            ["//nologo", "//E:JScript", "probe.js", samplePath], { cwd: temp, encoding: "utf8", timeout: 15000 });
+            ["//nologo", "//E:JScript", "probe.js", samplePath, path.dirname(path.dirname(samplePath))], { cwd: temp, encoding: "utf8", timeout: 15000 });
         assert.equal(output.trim(), "OK");
         assert.deepEqual(readFileSync(path.join(temp, "staged.tmp")), Buffer.from(samplePath));
     } finally { rmSync(temp, { recursive: true, force: true }); }
 });
 
+// Invoke only the read-only preflight against an isolated Discord layout.
+// No launcher or Discord binary is executed. CI has no live Discord processes.
+test("CHECK.cmd recognizes a CLI checkout without AppData Vencord on Windows",
+    { skip: process.platform !== "win32" || !process.env.GITHUB_ACTIONS }, () => {
+        const temp = mkdtempSync(path.join(tmpdir(), "notification inbox-"));
+        try {
+            const put = (file, content) => {
+                mkdirSync(path.dirname(file), { recursive: true });
+                writeFileSync(file, content);
+            };
+            const repo = path.join(temp, "Dev & Test", "Vencord");
+            const app = path.join(temp, "Discord", "app-1.0.10");
+            put(path.join(temp, "Discord", "Update.exe"), "fixture");
+            put(path.join(app, "Discord.exe"), "fixture");
+            put(path.join(app, "resources", "app.asar"), loaderBytes(path.join(repo, "dist", "patcher.js")));
+            put(path.join(repo, "package.json"), '{"name":"vencord"}');
+            put(path.join(repo, "scripts", "runInstaller.mjs"), "fixture");
+            for (const name of ["renderer.css", "patcher.js", "preload.js"]) put(path.join(repo, "dist", name), "fixture");
+            const live = path.join(repo, "dist", "renderer.js");
+            put(live, fixture);
+            const output = execFileSync(process.env.ComSpec, ["/d", "/c", "CHECK.cmd"], {
+                input: "x\r\n", encoding: "utf8", timeout: 30000,
+                env: { ...process.env, LOCALAPPDATA: temp, APPDATA: temp }
+            });
+            assert.match(output, /source \/ pnpm inject/);
+            assert.match(output, /Ready for INSTALL.cmd/);
+            assert.equal(readFileSync(live, "utf8"), fixture);
+        } finally { rmSync(temp, { recursive: true, force: true }); }
+    });
+
 // Exercise the actual control flow with simulated Windows services and paths.
-function simulate({ updating = false, corrupt = false, busy = false, mismatch = false, closed = false } = {}) {
-    const root = "C:\\AppData\\Vencord";
+function simulate({ updating = false, corrupt = false, busy = false, mismatch = false, closed = false,
+    cli = false, change = false, action = "install", conflict = false } = {}) {
+    const standard = "C:\\AppData\\Vencord";
+    const root = cli ? "D:\\Dev & Test\\My Vencord" : standard;
     const live = root + "\\dist\\renderer.js";
     const local = "C:\\Local";
     const app = local + "\\Discord\\app-1.0.10";
     const asar = app + "\\resources\\app.asar";
     const loader = loaderBytes((mismatch ? "D:\\Other" : root) + "\\dist\\patcher.js");
-    const files = new Map([[live, fixture], [asar, loader], [local + "\\Discord\\Update.exe", "updater"],
+    const files = new Map([[live, action === "uninstall" ? prepare(fixture, payload, false) : fixture], [asar, loader], [local + "\\Discord\\Update.exe", "updater"],
         [app + "\\Discord.exe", "client"], ["windows\\plugin.txt", payload],
         [root + "\\dist.orion-backup\\renderer.js", "keep"]]);
     for (const file of ["renderer.css", "patcher.js", "preload.js"]) files.set(root + "\\dist\\" + file, "keep");
     const folders = new Set([root, root + "\\dist", local + "\\Discord"]);
+    const unused = standard + "\\dist\\renderer.js";
+    if (cli) {
+        files.set(root + "\\package.json", '{"name":"vencord"}');
+        files.set(root + "\\scripts\\runInstaller.mjs", "fixture");
+        files.set(unused, "stale AppData copy");
+    }
+    const before = new Map(files);
     const fs = {
         FileExists: p => files.has(p), FolderExists: p => folders.has(p),
         CreateFolder: p => folders.add(p), GetParentFolderName: path.dirname,
@@ -180,7 +223,9 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
         Run(command) {
             calls.push(command);
             if (command.includes("taskkill") && !busy) running = false;
+            if (change && command.includes("taskkill")) files.set(asar, loaderBytes("D:\\Other\\dist\\patcher.js"));
             if (command.includes("move /y")) {
+                assert.equal(this.CurrentDirectory, root);
                 const from = root + "\\" + command.split("move /y ")[1].split(" ")[0];
                 assert.ok(files.has(from));
                 files.set(live, corrupt && from.endsWith("new.tmp") ? "truncated" : files.get(from));
@@ -197,7 +242,8 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
         },
         GetObject: () => ({ ExecQuery() {
             if (updating) return [{ Name: "Update.exe", ExecutablePath: local + "\\Discord\\Update.exe" }];
-            return running ? [{ Name: "Discord.exe", ProcessId: 456, ExecutablePath: app + "\\Discord.exe" }] : [];
+            const processPath = conflict ? local + "\\Discord\\app-1.0.9" : app;
+            return running ? [{ Name: "Discord.exe", ProcessId: 456, ExecutablePath: processPath + "\\Discord.exe" }] : [];
         } }),
         Enumerator: function (array) {
             let i = 0;
@@ -211,7 +257,9 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
     windows.readText = p => files.get(p);
     windows.writeNew = (p, value) => files.set(p, value);
     let failure;
-    try { windows.windowsMain("install"); } catch (e) { failure = e; }
+    try { windows.windowsMain(action); } catch (e) { failure = e; }
+    if (cli) assert.equal(files.get(unused), "stale AppData copy");
+    if (action === "check") assert.deepEqual(files, before);
     assert.equal(files.get(root + "\\dist.orion-backup\\renderer.js"), "keep");
     return { failure, calls, renderer: files.get(live) };
 }
@@ -249,4 +297,32 @@ test("a busy client prevents replacement and a bad write triggers rollback", () 
         assert.equal(calls.filter(c => c.includes("move /y")).length, options.busy ? 0 : 2);
         assert.match(calls.at(-1), /--processStart Discord.exe/);
     }
+});
+
+test("install and remove against the linked CLI build, leaving stale AppData alone", () => {
+    const installed = simulate({ cli: true });
+    assert.ifError(installed.failure);
+    assert.equal(prepare(installed.renderer, "", true), fixture);
+    assert.match(installed.calls[1], /dist\\notificationInbox-backup/);
+    const removed = simulate({ cli: true, action: "uninstall" });
+    assert.ifError(removed.failure);
+    assert.equal(removed.renderer, fixture);
+});
+
+test("check reads the actual target without writing files or stopping Discord", () => {
+    for (const cli of [false, true]) {
+        const result = simulate({ cli, action: "check" });
+        assert.ifError(result.failure);
+        assert.equal(result.calls.length, 0);
+    }
+});
+
+test("refuse conflicting active versions or a loader changed during setup", () => {
+    const conflict = simulate({ conflict: true });
+    assert.ok(conflict.failure);
+    assert.equal(conflict.calls.length, 0);
+    const changed = simulate({ change: true });
+    assert.match(changed.failure.message, /Discord changed/);
+    assert.equal(changed.renderer, fixture);
+    assert.equal(changed.calls.some(c => c.includes("move /y")), false);
 });
