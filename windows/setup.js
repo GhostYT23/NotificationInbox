@@ -15,16 +15,40 @@ function unique(text, pattern, label) {
     return match[1];
 }
 
+// Detect edits inside our block before replacing it. This checksum is for
+// accidental changes, not authentication. Pre-1.5.1 blocks have no checksum.
+function blockCheck(body) {
+    var hash = 0;
+    for (var n = 0; n < body.length; n++) hash = ((hash << 5) - hash + body.charCodeAt(n)) | 0;
+    return "/* NotificationInbox:check:" + body.length + ":" + (hash >>> 0) + " */";
+}
+
 function withoutPlugin(text) {
     var i = text.indexOf(begin), j = text.indexOf(end);
     if (i < 0 && j < 0) return text;
     check(i >= 0 && j > i && text.lastIndexOf(begin) === i && text.lastIndexOf(end) === j,
         "Damaged NotificationInbox markers. Keep the current files and check your backup.");
-    var block = text.substring(i, j);
-    check(block.indexOf("// NotificationInbox for Vencord.") >= 0 &&
-          block.indexOf("vc.Plugins.plugins[plugin.name] = plugin;") >= 0,
+    var block = text.substring(i + begin.length, j);
+    var stamp = /^\/\* NotificationInbox:check:\d+:\d+ \*\//.exec(block);
+    if (stamp) {
+        block = block.substring(stamp[0].length);
+        check(stamp[0] === blockCheck(block), "NotificationInbox block was modified. No plugin files changed.");
+    }
+    check(block.indexOf("// NotificationInbox for Vencord.") === 0 &&
+          block.indexOf("vc.Plugins.plugins[plugin.name] = plugin;") >= 0 &&
+          /\}\)\([\w$]+, [\w$]+\);\s*$/.test(block),
           "Unrecognized NotificationInbox block. Refusing to remove it.");
     return text.substring(0, i) + text.substring(j + end.length);
+}
+
+// Another add-on may put a closing marker comment just before the manager.
+function atStatementBoundary(text, pos) {
+    while (pos > 0) {
+        while (pos && /\s/.test(text.charAt(pos - 1))) pos--;
+        if (pos < 2 || text.substring(pos - 2, pos) !== "*/") break;
+        pos = text.lastIndexOf("/*", pos - 2);
+    }
+    return pos > 0 && /[};]/.test(text.charAt(pos - 1));
 }
 
 function prepare(text, payload, uninstall) {
@@ -44,14 +68,29 @@ function prepare(text, payload, uninstall) {
     for (var n = 0; n < required.length; n++) {
         check(base.indexOf(required[n]) >= 0, "Incompatible Vencord build. Missing " + required[n]);
     }
-    var marker = "}" + init + "();";
-    var pos = base.lastIndexOf(marker);
-    check(pos > base.length - 8192 && pos >= 0 && base.indexOf(marker) === pos &&
-          base.substring(pos, pos + 128).indexOf(start + '("Init")') >= 0,
+    // Other plugins can add statements before startup or append a large bundle.
+    // Require one standalone manager call followed by the Init phase instead
+    // of assuming a fixed distance from the end of renderer.js.
+    var marker = init + "();", pos = -1, at = base.indexOf(marker);
+    while (at >= 0) {
+        if (atStatementBoundary(base, at)) {
+            check(pos < 0, "Ambiguous Vencord startup sequence. No changes made.");
+            pos = at;
+        }
+        at = base.indexOf(marker, at + marker.length);
+    }
+    var phase = start + '("Init")';
+    var phasePos = base.indexOf(phase, pos + marker.length);
+    check(pos >= 0 && phasePos >= 0 && atStatementBoundary(base, phasePos),
           "Cannot identify the Vencord startup sequence. No changes made.");
+    // Keep the relative order of plugins installed after NotificationInbox.
+    if (text.indexOf(begin) >= 0) {
+        check(text.indexOf(begin) <= pos, "NotificationInbox moved after startup. No changes made.");
+        pos = text.indexOf(begin);
+    }
     check(payload.indexOf("__NI_VENCORD__, __NI_METADATA__") >= 0, "Incomplete plugin bundle.");
     var body = payload.split("__NI_VENCORD__").join(root).split("__NI_METADATA__").join(meta);
-    var result = base.substring(0, pos + 1) + begin + body + end + base.substring(pos + 1);
+    var result = base.substring(0, pos) + begin + blockCheck(body) + body + end + base.substring(pos);
     check(withoutPlugin(result) === base, "The original renderer could not be preserved.");
     return result;
 }
@@ -258,7 +297,9 @@ function windowsMain(action) {
     check(fs.GetFile(live).Size < 16777216, "Unexpected renderer size.");
     var original = readText(live);
     var next = prepare(original, remove ? "" : readText(fs.GetAbsolutePathName("windows\\plugin.txt")), remove);
-    if (original.indexOf("OrionQuests") >= 0) WScript.Echo("       OrionQuests detected. Keeping the current build.");
+    check(withoutPlugin(next) === withoutPlugin(original), "Unexpected changes outside NotificationInbox.");
+    WScript.Echo("       Verified: all renderer code outside NotificationInbox stays unchanged.");
+    WScript.Echo("       Verifica completata: il codice degli altri plugin resta invariato.");
     if (action === "check") {
         WScript.Echo("       Compatible build. " + (original === next ? "Already installed." : "Ready for INSTALL.cmd."));
         return;

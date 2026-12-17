@@ -16,7 +16,7 @@ var Vencord=(()=>{
     var meta={[a.name]:{folderName:"_api/badges",userPlugin:!1}};
     exportsOf(root,{Api:()=>api,Components:()=>components});
     exportsOf(pm,{initPluginManager:()=>init,startAllPlugins:()=>start,Common:()=>c,Modal:()=>m,openModal:()=>o,definePluginSettings:()=>d,DataStore:()=>ds,styleMap:()=>s,ErrorBoundary:()=>b,addServerListElement:()=>a,NavigationRouter:()=>n});
-    var list=[{name:"ServerListAPI"},{name:"OrionQuests"}];
+    var list=[{name:"ServerListAPI"},{name:"ChatLabels"},{name:"ThemeTools"}];
     function run(){}init();styles();start("Init");
 })();`;
 const ctx = vm.createContext({});
@@ -27,7 +27,7 @@ test("bundled plugin matches its checksum and only adds one reversible block", (
     assert.equal(createHash("sha256").update(payload).digest("hex"), read("windows/plugin.sha256").trim());
     const next = prepare(fixture, payload, false);
     new vm.Script(next);
-    assert.ok(next.includes('name:"OrionQuests"'));
+    assert.ok(next.includes('name:"ChatLabels"') && next.includes('name:"ThemeTools"'));
     assert.equal(prepare(next, payload, false), next);
     assert.equal(prepare(next, "", true), fixture);
     assert.equal(prepare(fixture, "", true), fixture);
@@ -35,7 +35,7 @@ test("bundled plugin matches its checksum and only adds one reversible block", (
 
 test("unknown, damaged and already compiled builds are left alone", () => {
     for (const text of [
-        "", fixture.replace("startAllPlugins", "unknown"), fixture.replace("OrionQuests", "NotificationInbox"),
+        "", fixture.replace("startAllPlugins", "unknown"), fixture.replace("ChatLabels", "NotificationInbox"),
         fixture + "/* NotificationInbox:begin:v1 */", fixture + "initPluginManager:()=>other,"
     ]) assert.throws(() => prepare(text, payload, false));
 });
@@ -53,7 +53,8 @@ test("Windows target detection compares the full path and sorts numeric versions
 });
 
 test("the bundle registers through the existing plugin manager and keys work", () => {
-    const map = new Map(), plugins = { OrionQuests: {} }, metadata = {};
+    const map = new Map(), plugins = { OrionQuests: {}, ChatLabels: { enabled: false } }, metadata = { ChatLabels: { userPlugin: true } };
+    const otherPlugins = { ...plugins }, otherMetadata = { ...metadata };
     let element, keydown, modal;
     const listeners = new Set(), timers = new Set();
     const store = { language: "en", previews: true };
@@ -89,7 +90,9 @@ test("the bundle registers through the existing plugin manager and keys work", (
     assert.equal(plugin.settings.def.restrictedNotices.default, true);
     assert.equal(typeof plugin.flux.MESSAGE_CREATE, "function");
     assert.ok(map.get(plugin.managedStyle).source.includes(".vc-ni-bell"));
-    assert.deepEqual(plugins.OrionQuests, {});
+    for (const name of Object.keys(otherPlugins)) assert.equal(plugins[name], otherPlugins[name]);
+    assert.equal(metadata.ChatLabels, otherMetadata.ChatLabels);
+    assert.deepEqual(plugins.ChatLabels, { enabled: false });
     assert.match(plugin.description, /Click/);
     store.language = "it";
     assert.match(plugin.description, /Scopri/);
@@ -193,20 +196,21 @@ test("CHECK.cmd recognizes a CLI checkout without AppData Vencord on Windows",
             put(path.join(repo, "scripts", "runInstaller.mjs"), "fixture");
             for (const name of ["renderer.css", "patcher.js", "preload.js"]) put(path.join(repo, "dist", name), "fixture");
             const live = path.join(repo, "dist", "renderer.js");
-            put(live, fixture);
+            put(live, external);
             const output = execFileSync(process.env.ComSpec, ["/d", "/c", "CHECK.cmd"], {
                 input: "x\r\n", encoding: "utf8", timeout: 30000,
                 env: { ...process.env, LOCALAPPDATA: temp, APPDATA: temp }
             });
             assert.match(output, /source \/ pnpm inject/);
             assert.match(output, /Ready for INSTALL.cmd/);
-            assert.equal(readFileSync(live, "utf8"), fixture);
+            assert.match(output, /all renderer code outside NotificationInbox stays unchanged/);
+            assert.equal(readFileSync(live, "utf8"), external);
         } finally { rmSync(temp, { recursive: true, force: true }); }
     });
 
 // Exercise the actual control flow with simulated Windows services and paths.
 function simulate({ updating = false, corrupt = false, busy = false, mismatch = false, closed = false,
-    cli = false, change = false, action = "install", conflict = false } = {}) {
+    cli = false, change = false, action = "install", conflict = false, original } = {}) {
     const standard = "C:\\AppData\\Vencord";
     const root = cli ? "D:\\Dev & Test\\My Vencord" : standard;
     const live = root + "\\dist\\renderer.js";
@@ -214,9 +218,11 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
     const app = local + "\\Discord\\app-1.0.10";
     const asar = app + "\\resources\\app.asar";
     const loader = loaderBytes((mismatch ? "D:\\Other" : root) + "\\dist\\patcher.js");
-    const files = new Map([[live, action === "uninstall" ? prepare(fixture, payload, false) : fixture], [asar, loader], [local + "\\Discord\\Update.exe", "updater"],
+    const files = new Map([[live, original ?? (action === "uninstall" ? prepare(fixture, payload, false) : fixture)], [asar, loader], [local + "\\Discord\\Update.exe", "updater"],
         [app + "\\Discord.exe", "client"], ["windows\\plugin.txt", payload],
-        [root + "\\dist.orion-backup\\renderer.js", "keep"]]);
+        [root + "\\dist.orion-backup\\renderer.js", "keep"],
+        [root + "\\dist.theme-backup\\renderer.js", "earlier"],
+        [root + "\\settings\\settings.json", "other plugin settings"]]);
     for (const file of ["renderer.css", "patcher.js", "preload.js"]) files.set(root + "\\dist\\" + file, "keep");
     const folders = new Set([root, root + "\\dist", local + "\\Discord"]);
     const unused = standard + "\\dist\\renderer.js";
@@ -278,7 +284,9 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
     try { windows.windowsMain(action); } catch (e) { failure = e; }
     if (cli) assert.equal(files.get(unused), "stale AppData copy");
     if (action === "check") assert.deepEqual(files, before);
-    assert.equal(files.get(root + "\\dist.orion-backup\\renderer.js"), "keep");
+    for (const [file, value] of before) {
+        if (file !== live && file !== asar) assert.equal(files.get(file), value);
+    }
     return { failure, calls, renderer: files.get(live) };
 }
 
@@ -343,4 +351,51 @@ test("refuse conflicting active versions or a loader changed during setup", () =
     assert.match(changed.failure.message, /Discord changed/);
     assert.equal(changed.renderer, fixture);
     assert.equal(changed.calls.some(c => c.includes("move /y")), false);
+});
+
+const external = fixture.replace('init();', 'list.push({name:"ExtraOne"}); /* ExtraOne:end */ init();') +
+    '\n/*' + "plugin data ".repeat(1000) + '*/\nregister("ExtraTwo");';
+
+test("any plugin names and large additions survive setup, updates and removal in both layouts", () => {
+    const bare = fixture.replace(',{name:"ChatLabels"},{name:"ThemeTools"}', "");
+    for (const cli of [false, true]) {
+        for (const original of [bare, external, external.replace("ExtraOne", "OrionQuests")]) {
+            const check = simulate({ original, action: "check", cli });
+            assert.ifError(check.failure);
+            assert.equal(check.calls.length, 0);
+            const installed = simulate({ original, cli });
+            assert.ifError(installed.failure);
+            new vm.Script(installed.renderer);
+            const update = simulate({ original: installed.renderer, cli });
+            assert.ifError(update.failure);
+            assert.equal(update.calls.length, 0);
+            const removed = simulate({ original: update.renderer, action: "uninstall", cli });
+            assert.ifError(removed.failure);
+            assert.equal(removed.renderer, original);
+        }
+    }
+});
+
+test("upgrading a legacy block keeps plugins added later in the same order", () => {
+    const legacy = prepare(external, payload, false).replace(/\/\* NotificationInbox:check:\d+:\d+ \*\//, "");
+    const addLater = text => text.replace("init();", 'list.push({name:"AddedLater"});init();');
+    const before = addLater(legacy);
+    const updated = prepare(before, payload, false);
+    assert.ok(updated.indexOf("NotificationInbox:end") < updated.indexOf("AddedLater"));
+    assert.equal(prepare(updated, payload, false), updated);
+    assert.equal(prepare(updated, "", true), addLater(external));
+    assert.equal(prepare(before, "", true), addLater(external));
+});
+
+test("ambiguous startup or another plugin inserted inside our block stops setup before closing Discord", () => {
+    const mixed = prepare(external, payload, false).replace("const plugin = module.exports.default;", "registerExtra();");
+    for (const [original, action] of [
+        [mixed, "install"], [mixed, "check"], [mixed, "uninstall"],
+        [external.replace("init();", "init();init();"), "install"]
+    ]) {
+        const result = simulate({ original, action });
+        assert.ok(result.failure);
+        assert.equal(result.calls.length, 0);
+        assert.equal(result.renderer, original);
+    }
 });
