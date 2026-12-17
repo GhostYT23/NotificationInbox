@@ -29,12 +29,17 @@ body:
     attributes:
       label: Vencord installation
       options:
-        - Vencord
-        - Orion
+        - Vencord Installer
         - Source build (pnpm inject)
         - Other or unknown
+      description: How was Vencord installed? List other plugins separately below.
     validations:
       required: true
+  - type: input
+    id: plugins
+    attributes:
+      label: Additional plugins
+      description: Optional. List relevant plugin names and versions, separated by commas. Leave blank if none.
   - type: dropdown
     id: frequency
     attributes:
@@ -50,9 +55,9 @@ body:
     id: environment
     attributes:
       label: System and versions
-      description: Include your OS, Discord channel, NotificationInbox release and Vencord or Orion version if known.
-        The ZIP folder name includes the release.
-      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.0 · Orion v4.11.7
+      description: Include your OS, Discord channel, NotificationInbox release and Vencord version if known. The
+        ZIP folder name includes the release.
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.1 · Vencord 1.15.22
     validations:
       required: true
   - type: textarea
@@ -79,4 +84,4 @@ body:
     id: previous
     attributes:
       label: Last working version, if known
-      description: Mention any Discord, Vencord or Orion update around the same time.
+      description: Mention any Discord, Vencord or plugin updates around the same time.

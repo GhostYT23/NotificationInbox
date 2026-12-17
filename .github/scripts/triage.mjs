@@ -25,6 +25,7 @@ export function classify(issue) {
     const sections = (issue.body ?? "").replaceAll("\r", "").trim().split(/^### /m);
     const [heading, value] = (sections[1] ?? "").split(/\n+/);
     const [buildHeading, build] = (sections[2] ?? "").split(/\n+/);
+    const [pluginHeading, plugins] = (sections[3] ?? "").split(/\n+/);
     const bug = heading === "Affected area" || heading === "Dove si verifica il problema?";
     const setup = heading === "Operation" || heading === "Operazione";
     if (bug || setup) {
@@ -36,8 +37,11 @@ export function classify(issue) {
             if (["Source build", "Compilazione dai sorgenti"].includes(value)) labels.add("build: source");
         }
         if (["Vencord installation", "Installazione di Vencord"].includes(buildHeading)) {
-            if (build === "Orion") labels.add("build: orion");
             if (["Source build (pnpm inject)", "Sorgenti (pnpm inject)"].includes(build)) labels.add("build: source");
+        }
+        if (["Additional plugins", "Plugin aggiuntivi"].includes(pluginHeading) && plugins?.trim() &&
+            !/^(?:_?No response_?|none|no|nessuno|nessuna risposta|n\/a|-)$/i.test(plugins.trim())) {
+            labels.add("additional plugins");
         }
     }
     const applied = new Set((issue.labels ?? []).map(label => label.name));

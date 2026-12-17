@@ -11,7 +11,11 @@ For vulnerabilities / Per le vulnerabilità → https://github.com/GhostYT23/Not
 
 ### System and versions · Sistema e versioni
 
-<!-- OS, Discord, NotificationInbox, Vencord or Orion. -->
+<!-- OS, Discord, NotificationInbox, Vencord. -->
+
+### Additional plugins · Plugin aggiuntivi
+
+<!-- Optional. Facoltativo. -->
 
 ### Steps to reproduce · Passaggi per riprodurre il problema
 
