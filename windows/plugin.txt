@@ -69,7 +69,8 @@ var DataStore = __toESM(require("@api/DataStore"));
 var import_common = require("@webpack/common");
 var limit = 500;
 var listeners = /* @__PURE__ */ new Set();
-var state = { account: "", items: [], loading: false, error: false };
+var removed = /* @__PURE__ */ new Set();
+var state = { bellHidden: false, account: "", items: [], loading: false, error: false };
 var generation = 0;
 var writes = Promise.resolve();
 function publish(change) {
@@ -86,20 +87,24 @@ function useHistory() {
 function storageKey(account) {
   return "NotificationInbox:v1:" + account;
 }
+function bellKey(account) {
+  return "NotificationInbox:bellHidden:" + account;
+}
 function merge(recent, old = []) {
   const ids = new Set(recent.map((e) => e.key));
   return [...recent, ...old.filter((e) => !ids.has(e.key))].slice(0, limit);
 }
 function save(leaving = false) {
-  const { account, items, loading } = state;
+  const { account, items, loading, bellHidden } = state;
   if (!account || loading && !leaving) return;
   const token = generation;
   writes = writes.then(async () => {
     try {
       if (loading) {
         await DataStore.update(storageKey(account), (old) => merge(items, old));
+        await DataStore.set(bellKey(account), false);
       } else {
-        await DataStore.set(storageKey(account), items);
+        await DataStore.setMany([[storageKey(account), items], [bellKey(account), bellHidden]]);
       }
       if (token === generation && state.error) publish({ error: false });
     } catch {
@@ -111,22 +116,71 @@ async function activate(account) {
   if (account === state.account) return;
   if (state.loading && state.items.length) save(true);
   const token = ++generation;
-  publish({ account, loading: !!account, items: [], error: false });
+  removed.clear();
+  publish({ account, bellHidden: false, loading: !!account, items: [], error: false });
   if (!account) return;
   try {
     await writes;
-    const old = await DataStore.get(storageKey(account)) ?? [];
+    const [old = [], hidden] = await Promise.all([
+      DataStore.get(storageKey(account)),
+      DataStore.get(bellKey(account))
+    ]);
     if (token !== generation) return;
-    const pending = state.items;
-    publish({ items: merge(pending, old), loading: false });
-    if (pending.length) save();
+    const known = new Set(old.map((e) => e.key));
+    const pending = state.items.filter((e) => !known.has(e.key));
+    const items = merge(pending, old);
+    const synced = applyReads(items);
+    publish({ items: synced, bellHidden: hidden === true && !pending.length, loading: false });
+    if (pending.length || synced !== items) save();
   } catch {
     if (token === generation) publish({ error: true, loading: false });
   }
 }
 function add(entry) {
-  if (!state.account || state.items.some((e) => e.key === entry.key)) return;
-  publish({ items: [entry, ...state.items.slice(0, limit - 1)] });
+  if (!state.account || removed.has(entry.key) || state.items.some((e) => e.key === entry.key)) return;
+  publish({ bellHidden: false, items: [...applyReads([entry]), ...state.items.slice(0, limit - 1)] });
+  save();
+}
+function applyReads(items) {
+  if (!import_common.ReadStateStore?.ackMessageId || import_common.UserStore.getCurrentUser()?.id !== state.account) return items;
+  const cursors = /* @__PURE__ */ new Map();
+  let result = items;
+  for (const [index, entry] of items.entries()) {
+    const { read, channelId, messageId, key } = entry;
+    if (read || !channelId || !messageId || key !== "message:" + messageId || !/^\d{1,20}$/.test(messageId)) continue;
+    if (!cursors.has(channelId)) {
+      try {
+        cursors.set(channelId, import_common.ReadStateStore.ackMessageId(channelId));
+      } catch {
+        cursors.set(channelId, null);
+      }
+    }
+    const cursor = cursors.get(channelId);
+    if (typeof cursor !== "string" || !/^\d{1,20}$/.test(cursor) || BigInt(cursor) < BigInt(messageId)) continue;
+    if (result === items) result = items.slice();
+    result[index] = { ...entry, read: true };
+  }
+  return result;
+}
+function syncReads() {
+  if (state.loading || !state.account) return;
+  const items = applyReads(state.items);
+  if (items === state.items) return;
+  publish({ items });
+  save();
+}
+function setBellHidden(hidden) {
+  if (state.loading || !state.account || state.account !== import_common.UserStore.getCurrentUser()?.id) return;
+  publish({ bellHidden: hidden });
+  save();
+}
+function removeEntry(key) {
+  if (state.loading || !state.account || state.account !== import_common.UserStore.getCurrentUser()?.id) return;
+  const items = state.items.filter((entry) => entry.key !== key);
+  if (items.length === state.items.length) return;
+  if (removed.size >= limit) removed.delete(removed.values().next().value);
+  removed.add(key);
+  publish({ items });
   save();
 }
 function markRead(key) {
@@ -161,6 +215,11 @@ var en = {
   empty: "New notifications will appear here.",
   noResults: "No matching notifications.",
   caughtUp: "You\u2019re all caught up.",
+  hideBell: "Hide bell",
+  showBell: "Show bell",
+  hideHint: "Hide the bell until the next notification",
+  hiddenHint: "The bell will return with the next notification. Open the inbox with",
+  remove: "Remove from inbox",
   openChat: "Open chat only",
   openRestricted: "Click here to open the message. Select Continue if prompted.",
   credit: "By GhostYT23",
@@ -217,6 +276,11 @@ var it = {
   empty: "Le nuove notifiche compariranno qui.",
   noResults: "Nessun risultato.",
   caughtUp: "Hai letto tutto.",
+  hideBell: "Nascondi campanella",
+  showBell: "Mostra campanella",
+  hideHint: "Nascondi la campanella fino alla prossima notifica",
+  hiddenHint: "La campanella torner\xE0 alla prossima notifica. Apri l\u2019inbox con",
+  remove: "Rimuovi dall\u2019inbox",
   openChat: "Apri solo la chat",
   openRestricted: "Clicca qui per aprire il messaggio. Se richiesto, premi Continua.",
   credit: "Di GhostYT23",
@@ -560,7 +624,8 @@ function shortcut(e) {
 }
 var InboxButton = import_ErrorBoundary.default.wrap(() => {
   const t = useStrings();
-  const { items } = useHistory();
+  const { items, bellHidden, loading } = useHistory();
+  if (bellHidden || loading) return null;
   const count = items.filter((e) => !e.read).length;
   return /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-anchor" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-bell", "aria-label": `${t.inbox}, ${count} ${t.unread}`, title: `${t.inbox} \xB7 ${t.shortcut}`, onClick: openInbox }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "23", height: "23", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7ZM10 20a2.5 2.5 0 0 0 4 0" })), count > 0 && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, count > 99 ? "99+" : count)));
 }, { noop: true });
@@ -568,7 +633,7 @@ var Inbox = import_ErrorBoundary.default.wrap((props) => {
   const t = useStrings();
   const stamp = import_common3.React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
   const history = useHistory();
-  const { loading, error, account } = history;
+  const { loading, error, account, bellHidden } = history;
   const items = import_common3.React.useMemo(() => history.items.map((e) => ({
     ...localize(e, t.labels),
     nsfw: e.nsfw || e.titleKey === "restricted",
@@ -597,13 +662,35 @@ var Inbox = import_ErrorBoundary.default.wrap((props) => {
       setFailed(true);
     }
   }
-  return /* @__PURE__ */ vc.Webpack.Common.React.createElement(import_common3.Modal, { ...props, size: "lg", title: t.inbox, subtitle: `${count} ${t.unread} \xB7 ${t.order}` }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni", lang: t.locale }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("input", { type: "search", "aria-label": t.search, placeholder: t.placeholder, value: query, onChange: (e) => setQuery(e.target.value) }), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", "aria-pressed": unread, onClick: () => setUnread(!unread) }, t.unreadOnly)), error && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.storageError), failed && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.navigationError), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-list" }, !filtered.length && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-empty" }, loading ? t.loading : !items.length ? t.empty : needle ? t.noResults : t.caughtUp), filtered.map((e) => /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { key: e.key, className: "vc-ni-row", "data-new": !e.read }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-entry", onClick: () => go(e) }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-line" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-heading" }, e.nsfw && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-nsfw" }, "NSFW"), /* @__PURE__ */ vc.Webpack.Common.React.createElement("strong", { dir: "auto" }, e.title)), /* @__PURE__ */ vc.Webpack.Common.React.createElement("time", { title: new Date(e.time).toLocaleString(t.locale) }, stamp.format(e.time))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-source", dir: "auto" }, e.source), e.titleKey === "restricted" && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-open" }, t.openRestricted), e.mediaText && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-media" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M21 11.5 12 20.5a6.36 6.36 0 0 1-9-9l9-9a4.24 4.24 0 0 1 6 6l-9 9a2.12 2.12 0 0 1-3-3l8-8" })), e.mediaText), e.preview && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-preview", dir: "auto" }, e.preview)), e.messageId && /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-channel", title: t.openChat, "aria-label": `${t.openChat} \xB7 ${e.source}`, onClick: () => go(e, true) }, "#")))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools vc-ni-footer" }, confirm ? /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, t.confirm), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", onClick: () => setConfirm(false) }, t.cancel), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-danger", onClick: () => {
+  return /* @__PURE__ */ vc.Webpack.Common.React.createElement(import_common3.Modal, { ...props, size: "lg", title: t.inbox, subtitle: `${count} ${t.unread} \xB7 ${t.order}` }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni", lang: t.locale }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("input", { type: "search", "aria-label": t.search, placeholder: t.placeholder, value: query, onChange: (e) => setQuery(e.target.value) }), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", "aria-pressed": unread, onClick: () => setUnread(!unread) }, t.unreadOnly), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-toggle", disabled: loading, title: bellHidden ? t.showBell : t.hideHint, onClick: () => setBellHidden(!bellHidden) }, bellHidden ? t.showBell : t.hideBell)), bellHidden && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "status", className: "vc-ni-hidden" }, t.hiddenHint, " ", /* @__PURE__ */ vc.Webpack.Common.React.createElement("kbd", null, t.shortcut)), error && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.storageError), failed && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.navigationError), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-list" }, !filtered.length && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-empty" }, loading ? t.loading : !items.length ? t.empty : needle ? t.noResults : t.caughtUp), filtered.map((e) => /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { key: e.key, className: "vc-ni-row", "data-new": !e.read }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-entry", onClick: () => go(e) }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-line" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-heading" }, e.nsfw && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-nsfw" }, "NSFW"), /* @__PURE__ */ vc.Webpack.Common.React.createElement("strong", { dir: "auto" }, e.title)), /* @__PURE__ */ vc.Webpack.Common.React.createElement("time", { title: new Date(e.time).toLocaleString(t.locale) }, stamp.format(e.time))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-source", dir: "auto" }, e.source), e.titleKey === "restricted" && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-open" }, t.openRestricted), e.mediaText && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-media" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M21 11.5 12 20.5a6.36 6.36 0 0 1-9-9l9-9a4.24 4.24 0 0 1 6 6l-9 9a2.12 2.12 0 0 1-3-3l8-8" })), e.mediaText), e.preview && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-preview", dir: "auto" }, e.preview)), e.messageId && /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-channel", title: t.openChat, "aria-label": `${t.openChat} \xB7 ${e.source}`, onClick: () => go(e, true) }, "#"), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-remove", disabled: loading, title: t.remove, "aria-label": `${t.remove} \xB7 ${e.title} \xB7 ${e.source}`, onClick: () => removeEntry(e.key) }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "17", height: "17", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7" })))))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools vc-ni-footer" }, confirm ? /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, t.confirm), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", onClick: () => setConfirm(false) }, t.cancel), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-danger", onClick: () => {
     clearHistory();
     setConfirm(false);
   } }, t.deleteAll)) : /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !count || loading, onClick: () => markRead() }, t.markRead), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-credit" }, t.credit), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !items.length || loading, onClick: () => setConfirm(true) }, t.clear)))));
 }, { noop: false });
+var observedStore;
+var readTimer;
+function scheduleReadSync() {
+  if (readTimer != null) return;
+  readTimer = setTimeout(() => {
+    readTimer = void 0;
+    syncReads();
+  }, 100);
+}
+function stopReadSync() {
+  observedStore?.removeChangeListener(scheduleReadSync);
+  observedStore = void 0;
+  clearTimeout(readTimer);
+  readTimer = void 0;
+}
 function syncAccount() {
-  void activate(import_common3.UserStore.getCurrentUser()?.id ?? "");
+  if (import_common3.ReadStateStore !== observedStore) {
+    stopReadSync();
+    if (typeof import_common3.ReadStateStore?.addChangeListener === "function") {
+      observedStore = import_common3.ReadStateStore;
+      observedStore.addChangeListener(scheduleReadSync);
+    }
+  }
+  void activate(import_common3.UserStore.getCurrentUser()?.id ?? "").then(syncReads);
 }
 var index_default = (0, import_types2.default)({
   name: "NotificationInbox",
@@ -637,6 +724,7 @@ var index_default = (0, import_types2.default)({
     CALL_UPDATE: capture,
     CONNECTION_OPEN: syncAccount,
     LOGOUT() {
+      stopReadSync();
       void activate("");
       (0, import_common3.closeModal)(modalKey);
     }
@@ -647,6 +735,7 @@ var index_default = (0, import_types2.default)({
     document.addEventListener("keydown", shortcut);
   },
   stop() {
+    stopReadSync();
     document.removeEventListener("keydown", shortcut);
     (0, import_ServerList.removeServerListElement)(import_ServerList.ServerListRenderPosition.Above, InboxButton);
     (0, import_common3.closeModal)(modalKey);
@@ -658,7 +747,7 @@ var index_default = (0, import_types2.default)({
         plugin.enabledByDefault = true;
         plugin.managedStyle = "notificationInbox.local.css";
         vc.Api.Styles.styleMap.set(plugin.managedStyle, {
-            name: plugin.managedStyle, source: "/* style.css */\n.vc-ni-anchor {\n  display: flex;\n  justify-content: center;\n  width: var(--custom-guild-list-width, 100%);\n  margin: 0;\n}\n.vc-ni-bell,\n.vc-ni button {\n  cursor: pointer;\n  font: inherit;\n  color: inherit;\n  background: transparent;\n  border: 0;\n}\n.vc-ni-bell {\n  display: grid;\n  place-items: center;\n  position: relative;\n  box-sizing: border-box;\n  padding: 0;\n  width: var(--guildbar-avatar-size, 40px);\n  height: var(--guildbar-avatar-size, 40px);\n  border-radius: 13px;\n  color: var(--interactive-icon-default, #b5bac1);\n  background: var(--background-surface-high, #303138);\n}\n.vc-ni-bell:hover,\n.vc-ni-tools button[aria-pressed=true] {\n  background: var(--brand-500, #5865f2);\n  color: white;\n}\n.vc-ni-bell span {\n  position: absolute;\n  bottom: -3px;\n  right: -4px;\n  border-radius: 12px;\n  min-width: 12px;\n  padding: 1px 4px;\n  border: 2px solid var(--background-base-lowest, #17181b);\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 16px;\n  background: var(--status-danger, #da373c);\n  color: white;\n}\n.vc-ni {\n  --ni-ink: var(--text-default, var(--text-normal, #eee));\n  --ni-faint: var(--text-muted, #aaa);\n  --ni-line: color-mix(in srgb, var(--ni-ink) 11%, transparent);\n  --ni-fill: color-mix(in srgb, var(--ni-ink) 6%, transparent);\n  font-size: 14px;\n  line-height: 1.4;\n  color: var(--ni-ink);\n}\n.vc-ni-tools {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding-bottom: 12px;\n}\n.vc-ni-tools input,\n.vc-ni-tools button {\n  padding: 8px 12px;\n  background: var(--ni-fill);\n  font-weight: 500;\n  border-radius: 8px;\n}\n.vc-ni-tools input {\n  flex: 1;\n  min-width: 140px;\n  color: inherit;\n  border: 1px solid var(--ni-line);\n  font: inherit;\n}\n.vc-ni-tools input::placeholder {\n  color: var(--ni-faint);\n}\n.vc-ni button:focus-visible,\n.vc-ni input:focus-visible,\n.vc-ni-bell:focus-visible {\n  outline: 2px solid var(--focus-primary, #68bcff);\n  outline-offset: -2px;\n}\n.vc-ni-list {\n  overflow: auto;\n  max-height: min(52vh, 550px);\n  scrollbar-width: thin;\n  border-block: 1px solid var(--ni-line);\n}\n.vc-ni-empty {\n  padding: 44px 10px;\n  color: var(--ni-faint);\n  text-align: center;\n}\n.vc-ni-row {\n  display: flex;\n  align-items: center;\n  position: relative;\n}\n.vc-ni-row + .vc-ni-row {\n  border-top: 1px solid var(--ni-line);\n}\n.vc-ni-row[data-new=true]::before {\n  content: \"\";\n  position: absolute;\n  inset: 20px auto auto 3px;\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--brand-400, #8790ff);\n  pointer-events: none;\n}\n.vc-ni-row:hover,\n.vc-ni-tools button:enabled:hover,\n.vc-ni-channel:hover {\n  background-color: var(--ni-line);\n}\n.vc-ni .vc-ni-entry {\n  display: grid;\n  flex: 1;\n  min-width: 0;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 2px;\n  padding: 14px 10px 14px 21px;\n  text-align: left;\n}\n.vc-ni-line {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n.vc-ni-line strong,\n.vc-ni-source,\n.vc-ni-preview {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.vc-ni-line strong {\n  font-weight: 650;\n  font-size: 15px;\n}\n.vc-ni-line time {\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n  color: var(--ni-faint);\n}\n.vc-ni-source {\n  color: var(--text-link, #64bfff);\n  font-size: 13px;\n}\n.vc-ni .vc-ni-channel {\n  width: 32px;\n  height: 32px;\n  margin-right: 6px;\n  border-radius: 8px;\n  font-size: 20px;\n  color: var(--ni-faint);\n}\n.vc-ni-footer {\n  justify-content: space-between;\n  padding: 12px 0 0;\n}\n.vc-ni button:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n.vc-ni [role=alert],\n.vc-ni .vc-ni-danger {\n  color: var(--text-danger, #ff8185);\n}\n.vc-ni-heading,\n.vc-ni-media {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n.vc-ni-nsfw {\n  flex-shrink: 0;\n  padding: 2px 6px;\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.04em;\n  border-radius: 5px;\n  color: var(--text-danger, #ff949a);\n  background: color-mix(in srgb, currentColor 12%, transparent);\n}\n.vc-ni-open,\n.vc-ni-media {\n  margin-top: 3px;\n  font-size: 13px;\n  font-weight: 500;\n}\n.vc-ni-open {\n  color: var(--ni-ink);\n}\n.vc-ni-entry:hover .vc-ni-open {\n  text-decoration: underline;\n}\n.vc-ni-media svg {\n  flex-shrink: 0;\n}\n.vc-ni-credit {\n  font-size: 12px;\n  color: var(--ni-faint);\n}\n", classNames: {}, dom: null
+            name: plugin.managedStyle, source: "/* style.css */\n.vc-ni-anchor {\n  display: flex;\n  justify-content: center;\n  width: var(--custom-guild-list-width, 100%);\n  margin: 0;\n}\n.vc-ni-bell,\n.vc-ni button {\n  cursor: pointer;\n  font: inherit;\n  color: inherit;\n  background: transparent;\n  border: 0;\n}\n.vc-ni-bell {\n  display: grid;\n  place-items: center;\n  position: relative;\n  box-sizing: border-box;\n  padding: 0;\n  width: var(--guildbar-avatar-size, 40px);\n  height: var(--guildbar-avatar-size, 40px);\n  border-radius: 13px;\n  color: var(--interactive-icon-default, #b5bac1);\n  background: var(--background-surface-high, #303138);\n}\n.vc-ni-bell:hover,\n.vc-ni-tools button[aria-pressed=true] {\n  background: var(--brand-500, #5865f2);\n  color: white;\n}\n.vc-ni-bell span {\n  position: absolute;\n  bottom: -3px;\n  right: -4px;\n  border-radius: 12px;\n  min-width: 12px;\n  padding: 1px 4px;\n  border: 2px solid var(--background-base-lowest, #17181b);\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 16px;\n  background: var(--status-danger, #da373c);\n  color: white;\n}\n.vc-ni {\n  --ni-ink: var(--text-default, var(--text-normal, #eee));\n  --ni-faint: var(--text-muted, #aaa);\n  --ni-line: color-mix(in srgb, var(--ni-ink) 11%, transparent);\n  --ni-fill: color-mix(in srgb, var(--ni-ink) 6%, transparent);\n  font-size: 14px;\n  line-height: 1.4;\n  color: var(--ni-ink);\n}\n.vc-ni-tools {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding-bottom: 12px;\n}\n.vc-ni-tools input,\n.vc-ni-tools button {\n  padding: 8px 12px;\n  background: var(--ni-fill);\n  font-weight: 500;\n  border-radius: 8px;\n}\n.vc-ni-tools input {\n  flex: 1;\n  min-width: 140px;\n  color: inherit;\n  border: 1px solid var(--ni-line);\n  font: inherit;\n}\n.vc-ni-tools input::placeholder {\n  color: var(--ni-faint);\n}\n.vc-ni button:focus-visible,\n.vc-ni input:focus-visible,\n.vc-ni-bell:focus-visible {\n  outline: 2px solid var(--focus-primary, #68bcff);\n  outline-offset: -2px;\n}\n.vc-ni-list {\n  overflow: auto;\n  max-height: min(52vh, 550px);\n  scrollbar-width: thin;\n  border-block: 1px solid var(--ni-line);\n}\n.vc-ni-empty {\n  padding: 44px 10px;\n  color: var(--ni-faint);\n  text-align: center;\n}\n.vc-ni-row {\n  display: flex;\n  align-items: center;\n  position: relative;\n}\n.vc-ni-row + .vc-ni-row {\n  border-top: 1px solid var(--ni-line);\n}\n.vc-ni-row[data-new=true]::before {\n  content: \"\";\n  position: absolute;\n  inset: 20px auto auto 3px;\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--brand-400, #8790ff);\n  pointer-events: none;\n}\n.vc-ni-row:hover,\n.vc-ni-tools button:enabled:hover,\n.vc-ni-channel:hover {\n  background-color: var(--ni-line);\n}\n.vc-ni .vc-ni-entry {\n  display: grid;\n  flex: 1;\n  min-width: 0;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 2px;\n  padding: 14px 10px 14px 21px;\n  text-align: left;\n}\n.vc-ni-line {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n.vc-ni-line strong,\n.vc-ni-source,\n.vc-ni-preview {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.vc-ni-line strong {\n  font-weight: 650;\n  font-size: 15px;\n}\n.vc-ni-line time {\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n  color: var(--ni-faint);\n}\n.vc-ni-source {\n  color: var(--text-link, #64bfff);\n  font-size: 13px;\n}\n.vc-ni .vc-ni-channel,\n.vc-ni .vc-ni-remove {\n  flex-shrink: 0;\n  width: 32px;\n  height: 32px;\n  margin-right: 6px;\n  border-radius: 8px;\n  font-size: 20px;\n  color: var(--ni-faint);\n}\n.vc-ni .vc-ni-remove {\n  display: grid;\n  place-items: center;\n  padding: 0;\n}\n.vc-ni-remove:enabled:hover,\n.vc-ni-remove:focus-visible {\n  color: var(--text-danger, #ff8185);\n  background-color: color-mix(in srgb, currentColor 12%, transparent);\n}\n.vc-ni-hidden {\n  padding-bottom: 12px;\n  color: var(--ni-faint);\n  font-size: 13px;\n}\n.vc-ni-hidden kbd {\n  white-space: nowrap;\n  color: var(--ni-ink);\n}\n.vc-ni-footer {\n  justify-content: space-between;\n  padding: 12px 0 0;\n}\n.vc-ni button:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n.vc-ni [role=alert],\n.vc-ni .vc-ni-danger {\n  color: var(--text-danger, #ff8185);\n}\n.vc-ni-heading,\n.vc-ni-media {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n.vc-ni-nsfw {\n  flex-shrink: 0;\n  padding: 2px 6px;\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.04em;\n  border-radius: 5px;\n  color: var(--text-danger, #ff949a);\n  background: color-mix(in srgb, currentColor 12%, transparent);\n}\n.vc-ni-open,\n.vc-ni-media {\n  margin-top: 3px;\n  font-size: 13px;\n  font-weight: 500;\n}\n.vc-ni-open {\n  color: var(--ni-ink);\n}\n.vc-ni-entry:hover .vc-ni-open {\n  text-decoration: underline;\n}\n.vc-ni-media svg {\n  flex-shrink: 0;\n}\n.vc-ni-credit {\n  font-size: 12px;\n  color: var(--ni-faint);\n}\n", classNames: {}, dom: null
         });
         metadata[plugin.name] = { folderName: "src/userplugins/notificationInbox", userPlugin: true };
         vc.Plugins.plugins[plugin.name] = plugin;

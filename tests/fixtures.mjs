@@ -48,3 +48,6 @@ export const UserGuildSettingsStore = {
     isSuppressEveryoneEnabled: () => !!session.gate.suppressEveryone,
     isSuppressRolesEnabled: () => !!session.gate.suppressRoles
 };
+
+export const setMany = entries => Promise.all(entries.map(([key, value]) => set(key, value)));
+export const ReadStateStore = { ackMessageId: id => session.cursors?.[id] ?? null };

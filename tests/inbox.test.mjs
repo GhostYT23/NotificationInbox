@@ -13,7 +13,7 @@ const hooks = registerHooks({
     }
 });
 const { capture, captureRestricted, settings } = await import("../capture.ts");
-const { activate, clearHistory, markRead, useHistory } = await import("../history.ts");
+const { activate, clearHistory, markRead, removeEntry, setBellHidden, syncReads, useHistory } = await import("../history.ts");
 const { strings, localize } = await import("../i18n.ts");
 const { mediaSummary } = await import("../media.ts");
 hooks.deregister();
@@ -36,6 +36,7 @@ beforeEach(async () => {
     settings.store.previews = true;
     settings.store.restrictedNotices = true;
     session.gate = {};
+    session.cursors = {};
     await activate(session.id = "100");
 });
 
@@ -316,4 +317,86 @@ test("hidden previews and pending NSFW confirmation do not inspect attachments",
     capture(restricted);
     assert.equal(useHistory().items[0].nsfw, true);
     assert.deepEqual(useHistory().items[0].media, ["gif"]);
+});
+
+test("hidden bell survives a restart and ignores old unreads, duplicates and read changes", async () => {
+    capture(message(12));
+    setBellHidden(true);
+    await activate("");
+    await activate(session.id);
+    capture(message(12));
+    assert.equal(useHistory().bellHidden, true);
+    session.cursors["10"] = "12";
+    syncReads();
+    assert.equal(useHistory().bellHidden, true);
+    capture(message(13));
+    assert.equal(useHistory().bellHidden, false);
+    await activate("");
+    await activate(session.id);
+    assert.equal(useHistory().bellHidden, false);
+    assert.deepEqual(useHistory().items.map(e => e.read), [false, true]);
+});
+
+test("bell visibility is account-specific and a new arrival during load takes precedence", async () => {
+    setBellHidden(true);
+    await activate(session.id = "200");
+    assert.equal(useHistory().bellHidden, false);
+    const loading = activate(session.id = "100");
+    capture(message(7));
+    await loading;
+    assert.equal(useHistory().bellHidden, false);
+    setBellHidden(true);
+    setBellHidden(false);
+    assert.equal(useHistory().bellHidden, false);
+});
+
+test("only messages through the exact channel cursor become read, including IDs above Number precision", async () => {
+    const id = "1333333333333333333";
+    const next = "1333333333333333334";
+    capture(message(9));
+    capture(message(id));
+    capture(message(next));
+    capture(message(11, "11"));
+    capture({ type: "REACTION_NOTIFICATION_SENT", message: message(8).message });
+    capture({ type: "MESSAGE_REMINDER_DUE", savedMessage: message(8) });
+    capture({ type: "CALL_CREATE", channelId: "10", messageId: "15", ongoingRings: { "100": {} } });
+    session.cursors = { 10: id, 11: "invalid" };
+    syncReads();
+    assert.deepEqual(useHistory().items.filter(e => e.read).map(e => e.messageId), [id, "9"]);
+    session.cursors = {};
+    await activate("");
+    await activate(session.id);
+    assert.deepEqual(useHistory().items.filter(e => e.read).map(e => e.messageId), [id, "9"]);
+    session.cursors = { 11: "12" };
+    syncReads();
+    assert.equal(useHistory().items.find(e => e.messageId === "11").read, true);
+});
+
+test("reads reconcile on startup and on arrival, including DMs, without touching another account", async () => {
+    capture(message(1, "11"));
+    await activate("");
+    session.cursors = { 11: "2" };
+    await activate(session.id);
+    capture(message(2, "11"));
+    capture(message(3, "11"));
+    session.id = "200";
+    session.cursors["11"] = "3";
+    syncReads();
+    assert.deepEqual(useHistory().items.map(e => e.read), [false, true, true]);
+});
+
+test("removing one entry is local, persistent and immune to immediate re-delivery", async () => {
+    capture(message(70));
+    capture(message(71));
+    markRead("message:70");
+    removeEntry("message:71");
+    capture({ ...message(71), type: "MESSAGE_CREATE" });
+    assert.deepEqual(useHistory().items.map(e => e.key), ["message:70"]);
+    await activate(session.id = "200");
+    capture(message(71));
+    assert.equal(useHistory().items.length, 1);
+    await activate(session.id = "100");
+    assert.deepEqual(useHistory().items.map(e => [e.key, e.read]), [["message:70", true]]);
+    removeEntry("message:70");
+    assert.equal(useHistory().items.length, 0);
 });
