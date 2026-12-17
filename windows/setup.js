@@ -78,9 +78,19 @@ function readLoader(path) {
     stream.Open();
     try {
         stream.LoadFromFile(path);
-        var bytes = new VBArray(stream.Read()).toArray();
+        // ADO returns a byte SAFEARRAY, which classic JScript's VBArray
+        // rejects on some Windows hosts. Pass it directly to MSXML instead.
+        var doc = new ActiveXObject("Msxml2.DOMDocument.6.0");
+        var node = doc.createElement("bytes");
+        node.dataType = "bin.hex";
+        node.nodeTypedValue = stream.Read();
+        var hex = String(node.text).replace(/\s/g, "");
+        check(hex.length === stream.Size * 2 && /^[0-9a-f]+$/i.test(hex),
+            "Could not read the Discord loader: " + path);
         var result = "";
-        for (var k = 0; k < bytes.length; k++) result += String.fromCharCode(bytes[k]);
+        for (var k = 0; k < hex.length; k += 2) {
+            result += String.fromCharCode(parseInt(hex.substr(k, 2), 16));
+        }
         return result;
     } finally { stream.Close(); }
 }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { win32 as path } from "node:path";
 import { test } from "node:test";
 import vm from "node:vm";
@@ -83,6 +85,73 @@ test("the bundle registers through the existing plugin manager and keys work", (
     assert.equal(element, undefined);
 });
 
+// Model the small ASAR written by Vencord's Windows installer. Its header
+// contains NUL bytes and the loader stores the JSON-escaped path as UTF-8.
+function loaderBytes(target) {
+    const script = Buffer.from("require(" + JSON.stringify(target).replaceAll("&", "\\u0026") + ")");
+    const pkg = Buffer.from('{"name":"discord","main":"index.js"}');
+    const header = JSON.stringify({ files: {
+        "index.js": { size: script.length, offset: "0" },
+        "package.json": { size: pkg.length, offset: String(script.length) }
+    } });
+    const padded = Math.ceil(header.length / 4) * 4;
+    const prefix = Buffer.alloc(16);
+    [4, padded + 8, padded + 4, header.length].forEach((value, i) => prefix.writeUInt32LE(value, 4 * i));
+    return Buffer.concat([prefix, Buffer.from(header.padEnd(padded, "0")), script, pkg]);
+}
+
+function loaderObject(name, files) {
+    if (name === "ADODB.Stream") return {
+        Open() { assert.equal(this.Type, 1); },
+        LoadFromFile(file) { this.bytes = files.get(file); this.Size = this.bytes.length; },
+        Read() { return this.bytes; },
+        Close() {}
+    };
+    assert.equal(name, "Msxml2.DOMDocument.6.0");
+    return { createElement: () => ({
+        set nodeTypedValue(bytes) {
+            assert.equal(this.dataType, "bin.hex");
+            this.text = bytes.toString("hex").toUpperCase().replace(/(.{64})/g, "$1\r\n");
+        }
+    }) };
+}
+
+const samplePath = "C:\\Users\\Nicolò & Zoë\\AppData\\Roaming\\Vencord\\dist\\patcher.js";
+test("read the binary loader without JScript VBArray, including NULs and UTF-8", () => {
+    const files = new Map([["app.asar", loaderBytes(samplePath)]]);
+    const windows = vm.createContext({
+        ActiveXObject: function (name) { return loaderObject(name, files); },
+        VBArray: function () { throw new Error("VBArray expected"); }
+    });
+    vm.runInContext(helper, windows);
+    const bytes = windows.readLoader("app.asar");
+    assert.equal(bytes, files.get("app.asar").toString("latin1"));
+    assert.ok(windows.pointsTo(bytes, Buffer.from(samplePath).toString("latin1")));
+});
+
+// Exercise real COM types on Windows without opening or closing any client.
+// Keep the reader functions and replace the installer entry point with a probe.
+test("Windows Script Host reads the ASAR with native COM objects", { skip: process.platform !== "win32" }, () => {
+    const temp = mkdtempSync(path.join(tmpdir(), "notification inbox-"));
+    try {
+        const marker = 'if (typeof WScript !== "undefined")';
+        assert.ok(helper.includes(marker));
+        writeFileSync(path.join(temp, "app.asar"), loaderBytes(samplePath));
+        writeFileSync(path.join(temp, "probe.js"), helper.split(marker)[0] + `
+            var bytes = readLoader("app.asar");
+            check(pointsTo(bytes, unescape(encodeURIComponent(WScript.Arguments(0)))), "Missing path");
+            check(!pointsTo(bytes, "another path"), "Unexpected match");
+            writeNew("staged.tmp", WScript.Arguments(0));
+            check(readText("staged.tmp") === WScript.Arguments(0), "Staging failed");
+            WScript.Echo("OK");
+        `, "ascii");
+        const output = execFileSync(path.join(process.env.SystemRoot, "System32", "cscript.exe"),
+            ["//nologo", "//E:JScript", "probe.js", samplePath], { cwd: temp, encoding: "utf8", timeout: 15000 });
+        assert.equal(output.trim(), "OK");
+        assert.deepEqual(readFileSync(path.join(temp, "staged.tmp")), Buffer.from(samplePath));
+    } finally { rmSync(temp, { recursive: true, force: true }); }
+});
+
 // Exercise the actual control flow with simulated Windows services and paths.
 function simulate({ updating = false, corrupt = false, busy = false, mismatch = false, closed = false } = {}) {
     const root = "C:\\AppData\\Vencord";
@@ -90,7 +159,8 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
     const local = "C:\\Local";
     const app = local + "\\Discord\\app-1.0.10";
     const asar = app + "\\resources\\app.asar";
-    const files = new Map([[live, fixture], [asar, "loader"], [local + "\\Discord\\Update.exe", "updater"],
+    const loader = loaderBytes((mismatch ? "D:\\Other" : root) + "\\dist\\patcher.js");
+    const files = new Map([[live, fixture], [asar, loader], [local + "\\Discord\\Update.exe", "updater"],
         [app + "\\Discord.exe", "client"], ["windows\\plugin.txt", payload],
         [root + "\\dist.orion-backup\\renderer.js", "keep"]]);
     for (const file of ["renderer.css", "patcher.js", "preload.js"]) files.set(root + "\\dist\\" + file, "keep");
@@ -120,7 +190,11 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
         }
     };
     const windows = vm.createContext({
-        ActiveXObject: function (name) { return name === "Scripting.FileSystemObject" ? fs : shell; },
+        ActiveXObject: function (name) {
+            if (name === "Scripting.FileSystemObject") return fs;
+            if (name === "WScript.Shell") return shell;
+            return loaderObject(name, files);
+        },
         GetObject: () => ({ ExecQuery() {
             if (updating) return [{ Name: "Update.exe", ExecutablePath: local + "\\Discord\\Update.exe" }];
             return running ? [{ Name: "Discord.exe", ProcessId: 456, ExecutablePath: app + "\\Discord.exe" }] : [];
@@ -136,7 +210,6 @@ function simulate({ updating = false, corrupt = false, busy = false, mismatch = 
     windows.WScript = { Echo() {}, Sleep() {} };
     windows.readText = p => files.get(p);
     windows.writeNew = (p, value) => files.set(p, value);
-    windows.readLoader = () => "require(" + JSON.stringify((mismatch ? "D:\\Other" : root) + "\\dist\\patcher.js") + ")";
     let failure;
     try { windows.windowsMain("install"); } catch (e) { failure = e; }
     assert.equal(files.get(root + "\\dist.orion-backup\\renderer.js"), "keep");
