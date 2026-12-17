@@ -4,6 +4,11 @@
 
 ## English
 
+### 1.3.0
+
+- Show the source and time of eligible age-restricted channel alerts before selecting **Continue**. Discord handles access and confirmation as usual.
+- Added an optional setting, enabled by default, and tests for permissions, mute settings, mentions, duplicates and preview privacy.
+
 ### 1.2.3
 
 - Windows scripts now follow Discord’s active Vencord installation, including verified source checkouts linked with `pnpm inject`.
@@ -39,6 +44,11 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.3.0
+
+- L’inbox mostra origine e orario degli avvisi consentiti dai canali con limiti di età prima di premere **Continua**. Discord gestisce accesso e conferma come prima.
+- Aggiunta un’opzione attiva per impostazione predefinita e test per permessi, silenziamento, menzioni, duplicati e riservatezza delle anteprime.
 
 ### 1.2.3
 

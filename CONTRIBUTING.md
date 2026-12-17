@@ -6,7 +6,7 @@ NotificationInbox is a standalone Vencord userplugin. The plugin entry point sit
 
 ## How an alert reaches the inbox
 
-1. **Capture** — `index.tsx` listens for `RPC_NOTIFICATION_CREATE` and incoming call events. Two Vencord replacements observe Discord’s selected-channel sound and popup paths in `NotificationStore`. Both keep the original receiver, arguments and return value. The plugin does not subscribe to the entire incoming message stream.
+1. **Capture** — `index.tsx` listens for `RPC_NOTIFICATION_CREATE` and incoming call events. Two Vencord replacements observe Discord’s selected-channel sound and popup paths in `NotificationStore`. Both keep the original receiver, arguments and return value. For channels awaiting confirmation, a `MESSAGE_CREATE` handler filters incoming events by metadata. It checks account eligibility, visibility, notification preferences and mentions without reading the message text, fetching more messages or changing consent.
 2. **Destination** — `capture.ts` converts supported payloads to a short title, source, preview and destination IDs. The generic push handler extracts channel routes and the UI builds its own internal path. It never navigates to a raw URL from an event.
 3. **Storage** — `history.ts` prepends entries in arrival order, deduplicates messages and calls by their IDs and caps each account at 500 rows. It queues writes and guards against a previous account’s asynchronous load replacing the current view. Storage keys use the form `NotificationInbox:v1:<accountId>`.
 4. **Navigation** — The modal uses Discord’s router. The row opens the recorded message when available. The **#** button omits the message ID. Read state is local to the inbox.
