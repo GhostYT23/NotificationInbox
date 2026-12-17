@@ -4,6 +4,14 @@
 
 ## English
 
+### 1.5.2
+
+- Retry failed history reads and merge buffered alerts before saving. A temporary read error can no longer replace the archive with an empty list.
+- Check channel restrictions before reading reminders, reactions and generic message alerts. Hide older restricted previews in the inbox and search while confirmation is pending.
+- Combine repeat message deliveries into one entry and keep its read status.
+- Suppress repeat deliveries after clearing the inbox during the current account session.
+- Use the same SHA-256 verification in `CHECK.cmd` and `INSTALL.cmd`.
+
 ### 1.5.1
 
 - Windows setup now checks all surrounding Vencord code without looking for specific plugin names. It accepts larger additions and preserves the order of plugins installed later.
@@ -62,6 +70,14 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.5.2
+
+- Se la lettura fallisce, il plugin riprova e unisce le notifiche in memoria alla cronologia prima di salvarla. Un errore temporaneo non sovrascrive più l’archivio.
+- Il controllo sui canali con limiti di età ora precede la lettura di promemoria, reazioni e notifiche generiche. In attesa della conferma, le vecchie anteprime riservate restano nascoste anche nella ricerca.
+- Le notifiche dello stesso messaggio condividono una sola voce e lo stesso stato di lettura.
+- Dopo lo svuotamento dell’inbox, il plugin ignora le riconsegne degli eventi eliminati durante la sessione dell’account.
+- `CHECK.cmd` e `INSTALL.cmd` eseguono la stessa verifica SHA-256.
 
 ### 1.5.1
 

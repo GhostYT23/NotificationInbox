@@ -4,7 +4,7 @@
 
 **Find the Discord ping you missed.** NotificationInbox gives you a searchable local history, direct links to messages and synced read status. Available in English and Italian. *By [GhostYT23](https://github.com/GhostYT23)*
 
-**[Download v1.5.1 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
+**[Download v1.5.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.2.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
 **Press Alt + Shift + N** or click the bell below Home. The newest alerts appear first, even when Discord only played a sound. History stays on your device, up to 500 entries per account.
 
@@ -22,11 +22,11 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ### Windows with Vencord already installed
 
-1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.2.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
 2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
 3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
 
-**Optional compatibility check.** Leave your preferred Discord client open and double-click `CHECK.cmd`. It checks compatibility without closing Discord or changing files. If it prints `Ready for INSTALL.cmd`, you can run the install script.
+**Optional compatibility check.** Leave your preferred Discord client open and double-click `CHECK.cmd`. It verifies the same plugin SHA-256 checksum as `INSTALL.cmd` and checks compatibility without closing Discord or changing files. If it prints `Ready for INSTALL.cmd`, you can run the install script.
 
 The script reads Discord’s link to Vencord. It recognizes the standard AppData build, source checkouts linked with `pnpm inject` and locations set through `VENCORD_USER_DATA_DIR` or `DISCORD_USER_DATA_DIR`. If it reports `source / pnpm inject`, it leaves any unused AppData copy alone. Building Vencord again can remove the plugin. Run `INSTALL.cmd` again or integrate the plugin into your source build as described below.
 
@@ -69,7 +69,7 @@ Quit Discord completely, run `pnpm inject` from the same directory and select yo
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.5.1](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.5.1` to `notificationInbox`.
+1. Extract [NotificationInbox v1.5.2](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.2.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.5.2` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
@@ -113,13 +113,15 @@ The plugin uses metadata supplied by Discord and recognizes standalone Tenor and
 
 **Age-restricted channel alerts** is on by default. When Discord marks your account as eligible and delivers a message event, the inbox can show the server, channel and time before you select **Continue**. This applies to allowed mentions and channels set to **All Messages**. These entries update the badge without adding a sound or desktop banner.
 
-Look for the **NSFW** badge. **Click the notification** to open the message and select **Continue** if Discord prompts you. The **#** button opens just the chat. Before confirmation, the entry keeps navigation IDs without a sender, caption or attachment type. New notifications after confirmation use your usual preferences. Earlier entries stay preview-free.
+Look for the **NSFW** badge. **Click the notification** to open the message and select **Continue** if Discord prompts you. The **#** button opens just the chat. Before confirmation, the entry keeps navigation IDs without a sender, caption or attachment type. New notifications after confirmation use your usual preferences. Earlier metadata-only entries stay preview-free. The same confirmation check covers reminders, reactions and generic message alerts. When confirmation is pending, the inbox masks older restricted previews in the list and search. Clear the inbox to remove stored previews from older versions.
 
 Hidden or muted channels, blocked senders, silent messages, Do Not Disturb and restricted hours are excluded. You can turn the feature off in NotificationInbox settings.
 
 ## Privacy and retention
 
 The latest **500 entries per account** stay in Vencord’s local IndexedDB storage. Each entry includes a timestamp, read status, source, title and navigation IDs. Previews of up to 180 characters are enabled by default. The plugin does not upload history.
+
+A message delivered through multiple Discord notification paths shares one inbox entry and read status. After removal or clearing, the plugin remembers up to 500 recently deleted event keys in memory for the active account session to ignore repeat deliveries. No deleted text is kept in this list.
 
 A preview may survive deletion of the original message. Anyone with access to the local profile might be able to read it. Disable **Notification previews** in plugin settings to stop saving new previews. Use **Clear inbox** to remove existing entries. Signing out or disabling the plugin leaves the archive intact.
 
@@ -149,7 +151,7 @@ For source builds from a ZIP, replace the plugin folder, rebuild and restart. To
 | Bell hidden | Press **Alt + Shift + N** with Discord focused and select **Show bell** if available. Temporarily disable themes that change the server list. |
 | Missing notifications | Check channel notification settings and restart Discord. Updates to Discord can change internal events. |
 | Message unavailable | Try **#**. The message may have been deleted or you may have lost access. |
-| Storage warning | Check free disk space and profile storage permissions. Recent entries may only be in memory. |
+| Storage warning | Check free disk space and profile storage permissions. If loading fails, keep Discord open. The plugin retries automatically and merges new arrivals with saved history. Pending entries are in memory until storage recovers. |
 
 ## Help and feedback
 

@@ -58,7 +58,7 @@ body:
       label: Sistema e versioni
       description: Indica sistema operativo, versione di Discord, release di NotificationInbox e versione di Vencord
         se nota. Trovi la release nel nome della cartella dello ZIP.
-      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.1 · Vencord 1.15.22
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.2 · Vencord 1.15.22
     validations:
       required: true
   - type: textarea

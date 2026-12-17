@@ -56,7 +56,7 @@ body:
       label: System and versions
       description: Include your OS, Discord channel, NotificationInbox release and Vencord version if known. The
         ZIP folder name includes the release.
-      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.1 · Vencord 1.15.22
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.2 · Vencord 1.15.22
     validations:
       required: true
   - type: textarea

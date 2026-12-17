@@ -4,7 +4,7 @@
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Con NotificationInbox per Vencord puoi cercare nella cronologia locale, aprire il messaggio originale e sincronizzare lo stato di lettura. Disponibile in inglese e italiano. *Di [GhostYT23](https://github.com/GhostYT23)*
 
-**[Scarica v1.5.1 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
+**[Scarica v1.5.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.2.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
 
 **Premi Alt + Maiusc + N** o clicca la campanella sotto Home. Le notifiche più recenti sono in alto, anche se hai sentito solo il suono. La cronologia conserva fino a 500 avvisi per account sul dispositivo.
 
@@ -20,11 +20,11 @@ La lingua predefinita è l’inglese.
 
 ### Windows con Vencord già installato
 
-1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
+1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.2.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
 2. **Termina le chiamate e salva il lavoro.** Fai doppio clic su **`INSTALL.cmd`**. Lo script forza la chiusura di Discord e lo riapre. Non servono PowerShell, Git, Node.js o privilegi di amministratore.
 3. Premi **Alt + Maiusc + N** in Discord. Se avevi disattivato il plugin, riattivalo nelle impostazioni di Vencord e riavvia Discord.
 
-**Verifica facoltativa.** Lascia aperta la versione di Discord che usi e fai doppio clic su `CHECK.cmd`. Controlla la compatibilità senza chiudere Discord né modificare file. Se vedi `Ready for INSTALL.cmd`, puoi avviare lo script di installazione.
+**Verifica facoltativa.** Lascia aperta la versione di Discord che usi e fai doppio clic su `CHECK.cmd`. Verifica lo stesso checksum SHA-256 di `INSTALL.cmd` e controlla la compatibilità senza chiudere Discord né modificare file. Se vedi `Ready for INSTALL.cmd`, puoi avviare lo script di installazione.
 
 Lo script legge il collegamento di Discord a Vencord. Riconosce la cartella standard in AppData, i sorgenti collegati con `pnpm inject` e i percorsi configurati con `VENCORD_USER_DATA_DIR` o `DISCORD_USER_DATA_DIR`. Se Discord usa una build compilata dai sorgenti, lascia intatta l’eventuale copia in AppData. La riga `source / pnpm inject` indica questa configurazione. Una ricompilazione può rimuovere il plugin. In tal caso esegui di nuovo `INSTALL.cmd` oppure integra il plugin nei sorgenti seguendo la guida sotto.
 
@@ -65,7 +65,7 @@ Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Sele
 
 #### Usare lo ZIP per compilare il plugin
 
-Lo [ZIP della release v1.5.1](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip) contiene la cartella `NotificationInbox-1.5.1`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+Lo [ZIP della release v1.5.2](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.2.zip) contiene la cartella `NotificationInbox-1.5.2`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
 
 #### Attivazione
 
@@ -107,13 +107,15 @@ Il plugin usa i metadati ricevuti da Discord e riconosce anche i singoli link al
 
 **Avvisi dai canali con limiti di età** è attivo per impostazione predefinita. Se Discord consente l’accesso al tuo account e invia l’evento al client, l’inbox può mostrare server, canale e orario prima che tu prema **Continua**. Vale per le menzioni consentite e i canali impostati su **Tutti i messaggi**. Queste voci aggiornano il contatore senza generare suoni o banner aggiuntivi.
 
-Il badge **NSFW** identifica il canale. **Clicca sulla notifica** per aprire il messaggio e premi **Continua** se Discord lo richiede. Il pulsante **#** apre solo la chat. Prima della conferma l’avviso conserva gli ID necessari alla navigazione, senza mittente, testo o tipo di allegato. Dopo la conferma le nuove notifiche seguono le tue preferenze. Le voci precedenti restano senza anteprima.
+Il badge **NSFW** identifica il canale. **Clicca sulla notifica** per aprire il messaggio e premi **Continua** se Discord lo richiede. Il pulsante **#** apre solo la chat. Prima della conferma l’avviso conserva gli ID necessari alla navigazione, senza mittente, testo o tipo di allegato. Dopo la conferma le nuove notifiche seguono le tue preferenze. Le voci precedenti senza anteprima restano tali. Lo stesso controllo vale per promemoria, reazioni e avvisi generici dei messaggi. In attesa della conferma, il plugin nasconde le vecchie anteprime riservate nella lista e nella ricerca. Per eliminare quelle salvate dalle versioni precedenti, svuota l’inbox.
 
 Sono esclusi canali nascosti o silenziati, mittenti bloccati, messaggi silenziosi, modalità Non disturbare e orari con restrizioni. Puoi disattivare la funzione nelle impostazioni di NotificationInbox.
 
 ## Privacy e conservazione
 
 Il plugin salva le ultime **500 voci per account** nel DataStore locale di Vencord, basato su IndexedDB. Conserva orario, stato di lettura, origine, titolo, identificativi per la navigazione e, per impostazione predefinita, un’anteprima di massimo 180 caratteri. Non invia la cronologia a servizi esterni.
+
+Se Discord segnala lo stesso messaggio in più modi, l’inbox mantiene una sola voce con un unico stato di lettura. Dopo la rimozione o lo svuotamento, il plugin ricorda in memoria fino a 500 identificativi di eventi eliminati nella sessione dell’account attivo. Questo elenco impedisce le riconsegne e non contiene il testo eliminato.
 
 Le anteprime possono restare visibili dopo la cancellazione del messaggio originale. Chi ha accesso al profilo locale potrebbe leggerle. Per evitare nuove anteprime, disattiva **Anteprime delle notifiche** nell’ingranaggio di **NotificationInbox**. Per rimuovere quelle esistenti, usa **Svuota inbox**. Disattivare il plugin o uscire dall’account non cancella l’archivio.
 
@@ -143,7 +145,7 @@ Se compili dallo ZIP, sostituisci la cartella del plugin e ricompila. Per rimuov
 | La campanella è nascosta | Prova **Alt + Maiusc + N** con Discord attivo e disattiva temporaneamente i temi che modificano la barra dei server. |
 | Mancano alcuni avvisi | Controlla le impostazioni del canale e riprova dopo un riavvio completo. Gli aggiornamenti di Discord possono cambiare gli eventi interni. |
 | La riga non trova il messaggio | Prova **#**. Il messaggio potrebbe essere stato eliminato oppure potresti aver perso l’accesso. |
-| Errore dell’archivio | Controlla lo spazio disponibile e i permessi di archiviazione del profilo. Le ultime voci potrebbero essere presenti soltanto in memoria. |
+| Errore dell’archivio | Controlla lo spazio disponibile e i permessi di archiviazione del profilo. Se il caricamento fallisce, lascia Discord aperto. Il plugin riprova e unisce le nuove notifiche alla cronologia salvata. Finché l’archivio non torna disponibile le nuove voci restano in memoria. |
 
 ## Assistenza e segnalazioni
 
