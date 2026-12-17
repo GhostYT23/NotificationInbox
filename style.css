@@ -2,7 +2,9 @@
 .vc-ni-anchor {
     display: flex;
     justify-content: center;
-    margin: 4px 0;
+    /* Match Home even when the scroll area reserves space for a scrollbar. */
+    width: var(--custom-guild-list-width, 100%);
+    margin: 0;
 }
 
 .vc-ni-bell,
@@ -18,8 +20,10 @@
     display: grid;
     place-items: center;
     position: relative;
-    width: 40px;
-    height: 40px;
+    box-sizing: border-box;
+    padding: 0;
+    width: var(--guildbar-avatar-size, 40px);
+    height: var(--guildbar-avatar-size, 40px);
     border-radius: 13px;
     color: var(--interactive-icon-default, #b5bac1);
     background: var(--background-surface-high, #303138);

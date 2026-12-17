@@ -4,6 +4,10 @@
 
 ## English
 
+### 1.2.2
+
+- Aligned the bell with Home and the server icons. The button follows Discord’s server list width, avatar size and row spacing.
+
 ### 1.2.1
 
 - Fixed “VBArray expected” during Windows setup and removal. The script now reads the Discord loader through MSXML and still checks the full path to Vencord.
@@ -29,6 +33,10 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.2.2
+
+- Allineata la campanella con Home e le icone dei server. Il pulsante segue la larghezza della barra, la dimensione delle icone e la spaziatura di Discord.
 
 ### 1.2.1
 
