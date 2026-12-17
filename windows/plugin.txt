@@ -9,6 +9,7 @@
                 case "@api/DataStore": return vc.Api.DataStore;
                 case "@api/Settings": return vc.Api.Settings;
                 case "@api/ServerList": return { ...vc.Api.ServerList, ServerListRenderPosition: { Above: 0 } };
+                case "@webpack": return vc.Webpack;
                 case "@webpack/common": return vc.Webpack.Common;
                 case "@components/ErrorBoundary": return { __esModule: true, default: vc.Components.ErrorBoundary };
                 case "@utils/types": return {
@@ -60,6 +61,7 @@ var import_common3 = require("@webpack/common");
 // capture.ts
 var import_Settings = require("@api/Settings");
 var import_types = require("@utils/types");
+var import_webpack = require("@webpack");
 var import_common2 = require("@webpack/common");
 
 // history.ts
@@ -142,6 +144,8 @@ var en = {
   description: "See where each notification came from. Click the bell or press Alt + Shift + N.",
   language: "Language",
   languageHelp: "Choose the language for the inbox. Messages keep their original text.",
+  restrictedNotices: "Age-restricted channel alerts",
+  restrictedHelp: "Show the server and channel for eligible messages before you select Continue. No sender or message preview is saved.",
   previews: "Notification previews",
   previewHelp: "Save up to 180 characters per new notification on this device. Clear the inbox to remove existing previews.",
   inbox: "Notification inbox",
@@ -164,6 +168,7 @@ var en = {
   markRead: "Mark all as read",
   clear: "Clear inbox",
   labels: {
+    restricted: "Age-restricted channel",
     message: "Message",
     attachment: "Attachment",
     sticker: "Sticker",
@@ -185,6 +190,8 @@ var it = {
   description: "Scopri da dove arriva ogni notifica. Clicca la campanella o premi Alt + Maiusc + N.",
   language: "Lingua",
   languageHelp: "Scegli la lingua dell\u2019inbox. I messaggi mantengono il testo originale.",
+  restrictedNotices: "Avvisi dai canali con limiti di et\xE0",
+  restrictedHelp: "Mostra server e canale per gli avvisi consentiti prima di premere Continua. Non salva il mittente o il testo.",
   previews: "Anteprime delle notifiche",
   previewHelp: "Salva sul dispositivo fino a 180 caratteri per ogni nuovo avviso. Svuota l\u2019inbox per eliminare le anteprime precedenti.",
   inbox: "Inbox notifiche",
@@ -207,6 +214,7 @@ var it = {
   markRead: "Segna tutte come lette",
   clear: "Svuota inbox",
   labels: {
+    restricted: "Canale con limiti di et\xE0",
     message: "Messaggio",
     attachment: "Allegato",
     sticker: "Adesivo",
@@ -254,6 +262,16 @@ var settings = (0, import_Settings.definePluginSettings)({
       { label: "Italiano", value: "it" }
     ]
   },
+  restrictedNotices: {
+    type: import_types.OptionType.BOOLEAN,
+    get displayName() {
+      return currentStrings().restrictedNotices;
+    },
+    get description() {
+      return currentStrings().restrictedHelp;
+    },
+    default: true
+  },
   previews: {
     type: import_types.OptionType.BOOLEAN,
     get displayName() {
@@ -275,6 +293,58 @@ function userName(id) {
   const user = id && import_common2.UserStore.getUser(id);
   return user ? user.globalName || user.username : "";
 }
+var Agreement = (0, import_webpack.findStoreLazy)("GuildNSFWAgreeStore");
+var Family = (0, import_webpack.findStoreLazy)("FamilyCenterStore");
+var RequiredAction = (0, import_webpack.findStoreLazy)("UserRequiredActionStore");
+function waitingForConfirmation(channel) {
+  const guildId = channel.guild_id;
+  if (!guildId) return false;
+  const level = import_common2.GuildStore.getGuild(guildId)?.nsfwLevel;
+  const restricted = channel.isNSFW?.() || channel.nsfw || level === 1 || level === 3 || channel.isThread?.() && import_common2.ChannelStore.getChannel(channel.parent_id)?.isNSFW();
+  return !!restricted && (import_common2.UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(guildId));
+}
+function mentionsAccount(message, guildId, account) {
+  if (message.mentions?.some((user) => user.id === account)) return true;
+  if (message.mention_everyone && !import_common2.UserGuildSettingsStore.isSuppressEveryoneEnabled(guildId)) return true;
+  if (!message.mention_roles?.length || import_common2.UserGuildSettingsStore.isSuppressRolesEnabled(guildId)) return false;
+  const member = import_common2.GuildMemberStore.getMember(guildId, account);
+  return message.mention_roles.some((role) => member?.roles.includes(role));
+}
+function captureRestricted(event) {
+  try {
+    const message = event.message;
+    if (!message || event.optimistic || !settings.store.restrictedNotices) return;
+    const channel = import_common2.ChannelStore.getChannel(message.channel_id);
+    if (!channel?.guild_id || !waitingForConfirmation(channel)) return;
+    const user = import_common2.UserStore.getCurrentUser();
+    const author = message.author?.id;
+    const guildId = snowflake(channel.guild_id);
+    const channelId = snowflake(message.channel_id);
+    const messageId = snowflake(message.id);
+    if (!user?.nsfwAllowed || !guildId || !channelId || !messageId || !author || author === user.id) return;
+    if (event.channelId && event.channelId !== channelId || message.guild_id && message.guild_id !== guildId) return;
+    if (((message.flags ?? 0) & 1 << 12) !== 0 || channel.isManaged() || !import_common2.PermissionStore.can(import_common2.PermissionsBits.VIEW_CHANNEL, channel) || import_common2.RelationshipStore.isBlockedOrIgnored(author) || import_common2.SelfPresenceStore.getStatus() === "dnd" || Family.isCurrentUserInRestrictedHours() || RequiredAction.hasAction()) return;
+    const prefs = import_common2.UserGuildSettingsStore;
+    if (prefs.isGuildOrCategoryOrChannelMuted(guildId, channelId) || prefs.allowNoMessages(channel)) return;
+    if (!prefs.allowAllMessages(channel) && !mentionsAccount(message, guildId, user.id)) return;
+    const guild = import_common2.GuildStore.getGuild(guildId);
+    if (!guild) return;
+    void activate(user.id);
+    add({
+      key: "message:" + messageId,
+      time: Date.now(),
+      read: false,
+      guildId,
+      channelId,
+      messageId,
+      source: clean(guild.name + " \u203A #" + (channel.name || channelId)),
+      titleKey: "restricted",
+      title: currentStrings().labels.restricted,
+      preview: ""
+    });
+  } catch {
+  }
+}
 function capture(event) {
   try {
     const account = import_common2.UserStore.getCurrentUser()?.id;
@@ -293,6 +363,8 @@ function capture(event) {
       case "MESSAGE_CREATE":
       case "RPC_NOTIFICATION_CREATE": {
         if (!message || message.author?.id === account) return;
+        const target = import_common2.ChannelStore.getChannel(message.channel_id);
+        if (target && waitingForConfirmation(target)) return captureRestricted(event);
         key = "message:" + message.id;
         title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
         if (!title) titleKey = "message";
@@ -476,6 +548,7 @@ var index_default = (0, import_types2.default)({
   }],
   capture,
   flux: {
+    MESSAGE_CREATE: captureRestricted,
     RPC_NOTIFICATION_CREATE: capture,
     CALL_CREATE: capture,
     CALL_UPDATE: capture,

@@ -8,6 +8,8 @@ const en = {
     description: "See where each notification came from. Click the bell or press Alt + Shift + N.",
     language: "Language",
     languageHelp: "Choose the language for the inbox. Messages keep their original text.",
+    restrictedNotices: "Age-restricted channel alerts",
+    restrictedHelp: "Show the server and channel for eligible messages before you select Continue. No sender or message preview is saved.",
     previews: "Notification previews",
     previewHelp: "Save up to 180 characters per new notification on this device. Clear the inbox to remove existing previews.",
     inbox: "Notification inbox",
@@ -30,6 +32,7 @@ const en = {
     markRead: "Mark all as read",
     clear: "Clear inbox",
     labels: {
+        restricted: "Age-restricted channel",
         message: "Message",
         attachment: "Attachment",
         sticker: "Sticker",
@@ -52,6 +55,8 @@ const it: typeof en = {
     description: "Scopri da dove arriva ogni notifica. Clicca la campanella o premi Alt + Maiusc + N.",
     language: "Lingua",
     languageHelp: "Scegli la lingua dell’inbox. I messaggi mantengono il testo originale.",
+    restrictedNotices: "Avvisi dai canali con limiti di età",
+    restrictedHelp: "Mostra server e canale per gli avvisi consentiti prima di premere Continua. Non salva il mittente o il testo.",
     previews: "Anteprime delle notifiche",
     previewHelp: "Salva sul dispositivo fino a 180 caratteri per ogni nuovo avviso. Svuota l’inbox per eliminare le anteprime precedenti.",
     inbox: "Inbox notifiche",
@@ -74,6 +79,7 @@ const it: typeof en = {
     markRead: "Segna tutte come lette",
     clear: "Svuota inbox",
     labels: {
+        restricted: "Canale con limiti di età",
         message: "Messaggio",
         attachment: "Allegato",
         sticker: "Adesivo",

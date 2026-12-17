@@ -3,7 +3,9 @@
 
 import { definePluginSettings } from "@api/Settings";
 import { OptionType } from "@utils/types";
-import { ChannelStore, GuildStore, UserStore } from "@webpack/common";
+import type { Channel } from "@vencord/discord-types";
+import { findStoreLazy } from "@webpack";
+import { ChannelStore, GuildMemberStore, GuildStore, PermissionStore, PermissionsBits, RelationshipStore, SelfPresenceStore, UserGuildSettingsStore, UserStore } from "@webpack/common";
 
 import { activate, add } from "./history";
 import { type Label, strings } from "./i18n";
@@ -22,6 +24,12 @@ export const settings = definePluginSettings({
             { label: "Italiano", value: "it" }
         ]
     },
+    restrictedNotices: {
+        type: OptionType.BOOLEAN,
+        get displayName() { return currentStrings().restrictedNotices; },
+        get description() { return currentStrings().restrictedHelp; },
+        default: true
+    },
     previews: {
         type: OptionType.BOOLEAN,
         get displayName() { return currentStrings().previews; },
@@ -35,12 +43,17 @@ interface Message {
     channel_id: string;
     guild_id?: string;
     author?: { id: string; username?: string; global_name?: string; };
+    flags?: number;
+    mentions?: { id: string; }[];
+    mention_everyone?: boolean;
+    mention_roles?: string[];
     content?: string;
     attachments?: unknown[];
     sticker_items?: unknown[];
 }
 
 interface Notice {
+    optimistic?: boolean;
     type?: string;
     channelId?: string;
     messageId?: string;
@@ -76,6 +89,62 @@ function userName(id?: string) {
     return user ? user.globalName || user.username : "";
 }
 
+const Agreement = findStoreLazy("GuildNSFWAgreeStore") as { didAgree(guildId: string): boolean; };
+const Family = findStoreLazy("FamilyCenterStore") as { isCurrentUserInRestrictedHours(): boolean; };
+const RequiredAction = findStoreLazy("UserRequiredActionStore") as { hasAction(): boolean; };
+
+function waitingForConfirmation(channel: Channel) {
+    const guildId = channel.guild_id;
+    if (!guildId) return false;
+    const level = GuildStore.getGuild(guildId)?.nsfwLevel;
+    const restricted = channel.isNSFW?.() || channel.nsfw || level === 1 || level === 3 ||
+        (channel.isThread?.() && ChannelStore.getChannel(channel.parent_id)?.isNSFW());
+    return !!restricted && (UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(guildId));
+}
+
+function mentionsAccount(message: Message, guildId: string, account: string) {
+    if (message.mentions?.some(user => user.id === account)) return true;
+    if (message.mention_everyone && !UserGuildSettingsStore.isSuppressEveryoneEnabled(guildId)) return true;
+    if (!message.mention_roles?.length || UserGuildSettingsStore.isSuppressRolesEnabled(guildId)) return false;
+    const member = GuildMemberStore.getMember(guildId, account);
+    return message.mention_roles.some(role => member?.roles.includes(role));
+}
+
+// Discord can omit the notification event until the user opens a gated channel.
+// Only read routing and notification metadata from live events already delivered.
+export function captureRestricted(event: Notice) {
+    try {
+        const message = event.message;
+        if (!message || event.optimistic || !settings.store.restrictedNotices) return;
+        const channel = ChannelStore.getChannel(message.channel_id);
+        if (!channel?.guild_id || !waitingForConfirmation(channel)) return;
+        const user = UserStore.getCurrentUser();
+        const author = message.author?.id;
+        const guildId = snowflake(channel.guild_id);
+        const channelId = snowflake(message.channel_id);
+        const messageId = snowflake(message.id);
+        if (!user?.nsfwAllowed || !guildId || !channelId || !messageId || !author || author === user.id) return;
+        if (event.channelId && event.channelId !== channelId || message.guild_id && message.guild_id !== guildId) return;
+        if (((message.flags ?? 0) & (1 << 12)) !== 0 || channel.isManaged() ||
+            !PermissionStore.can(PermissionsBits.VIEW_CHANNEL, channel) || RelationshipStore.isBlockedOrIgnored(author) ||
+            SelfPresenceStore.getStatus() === "dnd" || Family.isCurrentUserInRestrictedHours() || RequiredAction.hasAction()) return;
+        const prefs = UserGuildSettingsStore;
+        if (prefs.isGuildOrCategoryOrChannelMuted(guildId, channelId) || prefs.allowNoMessages(channel)) return;
+        if (!prefs.allowAllMessages(channel) && !mentionsAccount(message, guildId, user.id)) return;
+
+        const guild = GuildStore.getGuild(guildId);
+        if (!guild) return;
+        void activate(user.id);
+        add({
+            key: "message:" + messageId, time: Date.now(), read: false,
+            guildId, channelId, messageId, source: clean(guild.name + " › #" + (channel.name || channelId)),
+            titleKey: "restricted", title: currentStrings().labels.restricted, preview: ""
+        });
+    } catch {
+        // Missing stores or uncertain permissions must never produce an entry.
+    }
+}
+
 export function capture(event: Notice) {
     try {
         const account = UserStore.getCurrentUser()?.id;
@@ -94,6 +163,8 @@ export function capture(event: Notice) {
             case "MESSAGE_CREATE":
             case "RPC_NOTIFICATION_CREATE": {
                 if (!message || message.author?.id === account) return;
+                const target = ChannelStore.getChannel(message.channel_id);
+                if (target && waitingForConfirmation(target)) return captureRestricted(event);
                 key = "message:" + message.id;
                 title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
                 if (!title) titleKey = "message";

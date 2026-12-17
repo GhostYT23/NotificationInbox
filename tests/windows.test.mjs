@@ -69,13 +69,15 @@ test("the bundle registers through the existing plugin manager and keys work", (
             Styles: { styleMap: map }
         },
         Components: { ErrorBoundary: { wrap: fn => fn } },
-        Webpack: { Common: common },
+        Webpack: { Common: common, findStoreLazy: () => ({}) },
         Plugins: { plugins }
     };
     const document = { addEventListener: (_, fn) => { keydown = fn; }, removeEventListener: () => {} };
     vm.runInNewContext(payload, { __NI_VENCORD__: host, __NI_METADATA__: metadata, document, console });
     const plugin = plugins.NotificationInbox;
     assert.ok(plugin.enabledByDefault && metadata.NotificationInbox.userPlugin);
+    assert.equal(plugin.settings.def.restrictedNotices.default, true);
+    assert.equal(typeof plugin.flux.MESSAGE_CREATE, "function");
     assert.ok(map.get(plugin.managedStyle).source.includes(".vc-ni-bell"));
     assert.deepEqual(plugins.OrionQuests, {});
     assert.match(plugin.description, /Click/);

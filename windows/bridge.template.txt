@@ -9,6 +9,7 @@
                 case "@api/DataStore": return vc.Api.DataStore;
                 case "@api/Settings": return vc.Api.Settings;
                 case "@api/ServerList": return { ...vc.Api.ServerList, ServerListRenderPosition: { Above: 0 } };
+                case "@webpack": return vc.Webpack;
                 case "@webpack/common": return vc.Webpack.Common;
                 case "@components/ErrorBoundary": return { __esModule: true, default: vc.Components.ErrorBoundary };
                 case "@utils/types": return {

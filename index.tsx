@@ -9,7 +9,7 @@ import definePlugin from "@utils/types";
 import { RenderModalProps } from "@vencord/discord-types";
 import { closeModal, Modal, NavigationRouter, openModal, React, UserStore, useState } from "@webpack/common";
 
-import { capture, currentStrings, settings } from "./capture";
+import { capture, captureRestricted, currentStrings, settings } from "./capture";
 import { activate, clearHistory, Entry, markRead, useHistory } from "./history";
 import { localize, strings } from "./i18n";
 
@@ -148,6 +148,7 @@ export default definePlugin({
     }],
     capture,
     flux: {
+        MESSAGE_CREATE: captureRestricted,
         RPC_NOTIFICATION_CREATE: capture,
         CALL_CREATE: capture,
         CALL_UPDATE: capture,

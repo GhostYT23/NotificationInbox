@@ -5,14 +5,14 @@ import { beforeEach, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { session, storage } from "./fixtures.mjs";
 
-const aliases = new Set(["@webpack/common", "@api/DataStore", "@api/Settings", "@utils/types"]);
+const aliases = new Set(["@webpack", "@webpack/common", "@api/DataStore", "@api/Settings", "@utils/types"]);
 const hooks = registerHooks({
     resolve(name, context, next) {
         if (aliases.has(name)) return next(new URL("./fixtures.mjs", import.meta.url).href, context);
         return next(["./history", "./i18n"].includes(name) ? name + ".ts" : name, context);
     }
 });
-const { capture, settings } = await import("../capture.ts");
+const { capture, captureRestricted, settings } = await import("../capture.ts");
 const { activate, clearHistory, markRead, useHistory } = await import("../history.ts");
 const { strings, localize } = await import("../i18n.ts");
 hooks.deregister();
@@ -33,6 +33,8 @@ beforeEach(async () => {
     session.failWrites = false;
     settings.store.language = defaultLanguage;
     settings.store.previews = true;
+    settings.store.restrictedNotices = true;
+    session.gate = {};
     await activate(session.id = "100");
 });
 
@@ -170,4 +172,78 @@ test("legacy entries preserve user-supplied strings and recognize call IDs", () 
     const legacy = { key: "message:4", source: "Amici", title: "Gruppo", preview: "Allegato" };
     assert.deepEqual(localize(legacy, strings().labels), legacy);
     assert.equal(localize({ ...legacy, key: "call:5", title: "Chiamata in arrivo" }, strings().labels).title, "Incoming call");
+});
+
+function gated(id = 1, channel = "13") {
+    const event = message(id, channel, "private text");
+    event.type = "MESSAGE_CREATE";
+    event.message.mentions = [{ id: session.id }];
+    return event;
+}
+
+test("pending confirmation saves only the source and routing IDs, once per message", async () => {
+    const event = gated();
+    let reads = 0;
+    Object.defineProperty(event.message, "content", { get() { reads++; return "private text"; } });
+    captureRestricted(event);
+    capture({ ...event, type: "RPC_NOTIFICATION_CREATE", title: "Giulia", body: "private text" });
+    capture(event);
+    await setImmediate();
+    const [item] = useHistory().items;
+    assert.equal(useHistory().items.length, 1);
+    assert.deepEqual([item.guildId, item.channelId, item.messageId], ["55", "13", "1"]);
+    assert.equal(item.source, "Officina › #riservato");
+    assert.equal(item.title, "Age-restricted channel");
+    assert.equal(localize(item, strings("it").labels).title, "Canale con limiti di età");
+    assert.equal(reads, 0);
+    assert.equal(item.preview, "");
+    assert.doesNotMatch(JSON.stringify([...storage.values()]), /private text|Giulia/);
+});
+
+test("restricted alerts respect account, channel and notification limits", () => {
+    for (const key of ["ineligible", "hidden", "blocked", "muted", "none", "quiet", "action", "dnd"]) {
+        session.gate = { [key]: true, all: true };
+        captureRestricted(gated());
+        assert.equal(useHistory().items.length, 0, key);
+    }
+    session.gate = { all: true };
+    captureRestricted({ ...gated(), optimistic: true });
+    captureRestricted({ ...gated(), channelId: "10" });
+    captureRestricted({ message: { ...gated().message, flags: 4096 } });
+    captureRestricted({ message: { ...gated().message, author: { id: session.id } } });
+    captureRestricted(gated(4, "10"));
+    settings.store.restrictedNotices = false;
+    captureRestricted(gated());
+    assert.equal(useHistory().items.length, 0);
+});
+
+test("role, everyone, all messages, threads and restricted servers follow notification choices", () => {
+    const event = gated();
+    event.message.mentions = [];
+    captureRestricted(event);
+    session.gate = { suppressEveryone: true, suppressRoles: true };
+    event.message.mention_roles = ["234"];
+    event.message.mention_everyone = true;
+    captureRestricted(event);
+    assert.equal(useHistory().items.length, 0);
+    session.gate.suppressRoles = false;
+    captureRestricted(event);
+    session.gate = { suppressRoles: true };
+    event.message.id = "2";
+    captureRestricted(event);
+    session.gate = { all: true };
+    captureRestricted(message(3, "14"));
+    session.gate.level = 3;
+    captureRestricted(message(4, "10"));
+    assert.deepEqual(useHistory().items.map(e => e.key), ["message:4", "message:3", "message:2", "message:1"]);
+});
+
+test("after Continue only normal notification events are saved, without replay", () => {
+    captureRestricted(gated());
+    session.gate.agreed = true;
+    captureRestricted(gated(2));
+    assert.equal(useHistory().items.length, 1);
+    capture(message(1, "13"));
+    capture(message(2, "13"));
+    assert.deepEqual(useHistory().items.map(e => e.preview), ["Ciao", ""]);
 });

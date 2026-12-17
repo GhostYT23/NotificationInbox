@@ -15,7 +15,7 @@ const { outputFiles } = buildSync({
     charset: "ascii",
     write: false,
     legalComments: "none",
-    external: ["@api/*", "@utils/*", "@components/*", "@webpack/*"],
+    external: ["@api/*", "@utils/*", "@components/*", "@webpack", "@webpack/*"],
     jsxFactory: "vc.Webpack.Common.React.createElement",
     jsxFragment: "vc.Webpack.Common.React.Fragment"
 });
