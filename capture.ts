@@ -7,7 +7,7 @@ import type { Channel } from "@vencord/discord-types";
 import { findStoreLazy } from "@webpack";
 import { ChannelStore, GuildMemberStore, GuildStore, PermissionsBits, PermissionStore, RelationshipStore, SelfPresenceStore, UserGuildSettingsStore, UserStore } from "@webpack/common";
 
-import { activate, add } from "./history";
+import { activate, add, type Entry } from "./history";
 import { type Label, strings } from "./i18n";
 import { describeMedia, type MediaKind, type MediaMessage } from "./media";
 
@@ -58,6 +58,8 @@ interface Notice {
     body?: string;
     title?: string;
     route?: string;
+    reactorUserId?: string;
+    trackingType?: string;
     savedMessage?: { message?: Message; saveData?: { channelId?: string; }; };
     channel?: { id: string; guild_id?: string; name?: string; };
     instance?: { guild_id: string; channel_id: string; topic?: string; };
@@ -68,7 +70,7 @@ interface Notice {
     userId?: string;
     activity?: { name?: string; };
     voiceStates?: { userId: string; channelId?: string; guildId?: string; }[];
-    trackingProps?: { channel_id?: string; guild_id?: string; message_id?: string; };
+    trackingProps?: { notif_type?: string; channel_id?: string; guild_id?: string; message_id?: string; };
     options?: { fallbackDeepLink?: string; tag?: string; isUserAvatar?: boolean; };
     ongoingRings?: Record<string, unknown>;
 }
@@ -102,12 +104,42 @@ function waitingForConfirmation(channel: Channel) {
     return restrictedChannel(channel) && (UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(channel.guild_id));
 }
 
+// Older versions may have stored a reminder or a reaction preview while
+// confirmation was pending. Mask it before localization, search and rendering.
+export function forDisplay(entry: Entry): Entry {
+    if (entry.guildId === "@me" || entry.titleKey === "restricted") return entry;
+    try {
+        const channel = entry.channelId ? ChannelStore.getChannel(entry.channelId) : undefined;
+        if (!entry.nsfw && (!channel || !restrictedChannel(channel))) return entry;
+        if (channel && UserStore.getCurrentUser()?.nsfwAllowed === true && Agreement.didAgree(entry.guildId)) return entry;
+    } catch {
+        // If a Discord store is unavailable, do not expose restricted content.
+    }
+    return {
+        ...entry, nsfw: true, titleKey: "restricted", title: "", previewKey: undefined,
+        preview: "", media: undefined
+    };
+}
+
 function mentionsAccount(message: Message, guildId: string, account: string) {
     if (message.mentions?.some(user => user.id === account)) return true;
     if (message.mention_everyone && !UserGuildSettingsStore.isSuppressEveryoneEnabled(guildId)) return true;
     if (!message.mention_roles?.length || UserGuildSettingsStore.isSuppressRolesEnabled(guildId)) return false;
     const member = GuildMemberStore.getMember(guildId, account);
     return message.mention_roles.some(role => member?.roles.includes(role));
+}
+
+// Secondary alerts may refer to a message without being that message.
+// Keep a single ID for repeat delivery of the very same anonymous event.
+const eventKeys = new WeakMap<Notice, string>();
+
+function eventKey(event: Notice) {
+    let key = eventKeys.get(event);
+    if (!key) {
+        key = crypto.randomUUID();
+        eventKeys.set(event, key);
+    }
+    return key;
 }
 
 // Discord can omit the notification event until the user opens a gated channel.
@@ -118,31 +150,38 @@ export function captureRestricted(event: Notice) {
         if (!message || event.optimistic || !settings.store.restrictedNotices) return;
         const channel = ChannelStore.getChannel(message.channel_id);
         if (!channel?.guild_id || !waitingForConfirmation(channel)) return;
-        const user = UserStore.getCurrentUser();
-        const author = message.author?.id;
-        const guildId = snowflake(channel.guild_id);
         const channelId = snowflake(message.channel_id);
         const messageId = snowflake(message.id);
-        if (!user?.nsfwAllowed || !guildId || !channelId || !messageId || !author || author === user.id) return;
-        if (event.channelId && event.channelId !== channelId || message.guild_id && message.guild_id !== guildId) return;
-        if (((message.flags ?? 0) & (1 << 12)) !== 0 || channel.isManaged() ||
-            !PermissionStore.can(PermissionsBits.VIEW_CHANNEL, channel) || RelationshipStore.isBlockedOrIgnored(author) ||
-            SelfPresenceStore.getStatus() === "dnd" || Family.isCurrentUserInRestrictedHours() || RequiredAction.hasAction()) return;
-        const prefs = UserGuildSettingsStore;
-        if (prefs.isGuildOrCategoryOrChannelMuted(guildId, channelId) || prefs.allowNoMessages(channel)) return;
-        if (!prefs.allowAllMessages(channel) && !mentionsAccount(message, guildId, user.id)) return;
-
-        const guild = GuildStore.getGuild(guildId);
-        if (!guild) return;
-        void activate(user.id);
-        add({
-            key: "message:" + messageId, time: Date.now(), read: false,
-            guildId, channelId, messageId, source: clean(guild.name + " › #" + (channel.name || channelId)),
-            nsfw: true, titleKey: "restricted", title: currentStrings().labels.restricted, preview: ""
-        });
+        if (!channelId || !messageId || !message.author?.id || message.author.id === UserStore.getCurrentUser()?.id) return;
+        recordRestricted(event, channel, channelId, messageId, "message:" + messageId);
     } catch {
         // Missing stores or uncertain permissions must never produce an entry.
     }
+}
+
+function recordRestricted(event: Notice, channel: Channel, channelId: string, messageId: string, key: string) {
+    const user = UserStore.getCurrentUser();
+    const guildId = snowflake(channel.guild_id);
+    const message = event.savedMessage?.message ?? event.message;
+    const author = message?.author?.id;
+    if (!user?.nsfwAllowed || !guildId || event.optimistic || !settings.store.restrictedNotices) return;
+    if (event.channelId && event.channelId !== channelId || message?.guild_id && message.guild_id !== guildId) return;
+    if (((message?.flags ?? 0) & (1 << 12)) !== 0 || channel.isManaged() ||
+        !PermissionStore.can(PermissionsBits.VIEW_CHANNEL, channel) ||
+        (author && RelationshipStore.isBlockedOrIgnored(author)) ||
+        (event.reactorUserId && RelationshipStore.isBlockedOrIgnored(event.reactorUserId)) ||
+        SelfPresenceStore.getStatus() === "dnd" || Family.isCurrentUserInRestrictedHours() || RequiredAction.hasAction()) return;
+    const prefs = UserGuildSettingsStore;
+    if (prefs.isGuildOrCategoryOrChannelMuted(guildId, channelId) || prefs.allowNoMessages(channel)) return;
+    if (!prefs.allowAllMessages(channel) && (!message || !mentionsAccount(message, guildId, user.id))) return;
+    const guild = GuildStore.getGuild(guildId);
+    if (!guild) return;
+    void activate(user.id);
+    add({
+        key, time: Date.now(), read: false,
+        guildId, channelId, messageId, source: clean(guild.name + " › #" + (channel.name || channelId)),
+        nsfw: true, titleKey: "restricted", title: currentStrings().labels.restricted, preview: ""
+    });
 }
 
 export function capture(event: Notice) {
@@ -157,21 +196,97 @@ export function capture(event: Notice) {
         let titleKey: Label | undefined;
         let previewKey: Label | undefined;
         let media: MediaKind[] | undefined;
-        let preview = event.body;
         let key: string | undefined;
         let friends = false;
+        let generic = false;
+        // Resolve only routing data until we know whether the channel can show content.
+        switch (event.type) {
+            case "MESSAGE_CREATE":
+            case "RPC_NOTIFICATION_CREATE":
+                if (!message || message.author?.id === account || !snowflake(message.id)) return;
+                key = "message:" + message.id;
+                break;
+            case "CALL_CREATE":
+            case "CALL_UPDATE":
+                if (event.ongoingRings?.[account] == null || !event.messageId) return;
+                key = "call:" + event.messageId;
+                titleKey = "call";
+                break;
+            case "REACTION_NOTIFICATION_SENT":
+                break;
+            case "MESSAGE_REMINDER_DUE":
+                channelId ??= event.savedMessage?.saveData?.channelId;
+                titleKey = "reminder";
+                break;
+            case "THREAD_CREATE":
+                channelId = event.channel?.id;
+                guildId = event.channel?.guild_id;
+                titleKey = "thread";
+                break;
+            case "STAGE_INSTANCE_UPDATE":
+                channelId = event.instance?.channel_id;
+                guildId = event.instance?.guild_id;
+                titleKey = "stage";
+                break;
+            case "VOICE_STATE_UPDATES": {
+                const state = event.voiceStates?.find(v => v.userId === account);
+                channelId = state?.channelId;
+                guildId = state?.guildId;
+                titleKey = "invite";
+                break;
+            }
+            case "ACTIVITY_START":
+                if (!event.userId) return;
+                channelId = ChannelStore.getDMFromUserId(event.userId);
+                friends = !channelId;
+                break;
+            case "GENERIC_PUSH_NOTIFICATION_SENT":
+            case "NOTIFICATION_CREATE": {
+                const route = event.route ?? event.options?.fallbackDeepLink ?? "";
+                const match = route.match(/^(?:(?:https|discord):\/\/(?:canary\.|ptb\.)?discord\.com)?\/channels\/(\d+|@me)(?:\/(\d+))?(?:\/(\d+))?(?:[?#/]|$)/);
+                const tracked = event.trackingProps?.channel_id;
+                if (tracked && match?.[2] && tracked !== match[2]) return;
+                guildId = event.trackingProps?.guild_id ?? match?.[1] ?? guildId;
+                channelId = event.trackingProps?.channel_id ?? match?.[2] ?? channelId;
+                messageId = event.trackingProps?.message_id ?? match?.[3] ?? messageId;
+                friends = !channelId && event.options?.isUserAvatar === true && !!snowflake(event.options.tag);
+                const kind = event.trackingProps?.notif_type ?? event.trackingType ?? "";
+                if (snowflake(messageId) && snowflake(channelId) && !/reaction|remind|call/i.test(kind)) {
+                    key = "message:" + messageId;
+                    generic = true;
+                }
+                break;
+            }
+            default:
+                if (event.entity_type == null || !event.guild_id) return;
+                guildId = event.guild_id;
+                channelId = event.channel_id;
+                titleKey = "event";
+        }
+
+        channelId = snowflake(channelId);
+        messageId = snowflake(messageId);
+        const channel = channelId ? ChannelStore.getChannel(channelId) : undefined;
+        guildId = snowflake(channel?.guild_id) ?? snowflake(guildId);
+        if (!channelId && !guildId && !friends) return;
+        // Unresolved message destinations cannot be checked for age restrictions.
+        if (messageId && !channel) return;
+        if (channel && channelId && waitingForConfirmation(channel)) {
+            if (event.type === "MESSAGE_CREATE" || event.type === "RPC_NOTIFICATION_CREATE") return captureRestricted(event);
+            if (messageId) recordRestricted(event, channel, channelId, messageId, key ?? eventKey(event));
+            return;
+        }
+
+        const { previews } = settings.store;
+        let preview = previews ? event.body : undefined;
         switch (event.type) {
             case "MESSAGE_CREATE":
             case "RPC_NOTIFICATION_CREATE": {
-                if (!message || message.author?.id === account) return;
-                const target = ChannelStore.getChannel(message.channel_id);
-                if (target && waitingForConfirmation(target)) return captureRestricted(event);
-                key = "message:" + message.id;
+                if (!message) return;
                 title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
                 if (!title) titleKey = "message";
-                if (settings.store.previews) {
+                if (previews) {
                     const { kinds, caption } = describeMedia(message);
-                    // Prefer the sender's caption over Discord's generic attachment text.
                     if (kinds.length) {
                         preview = caption;
                         if (!caption && kinds.length === 1 && (kinds[0] === "attachment" || kinds[0] === "sticker")) {
@@ -185,73 +300,25 @@ export function capture(event: Notice) {
                 }
                 break;
             }
-            case "CALL_CREATE":
-            case "CALL_UPDATE":
-                if (event.ongoingRings?.[account] == null || !event.messageId) return;
-                key = "call:" + event.messageId;
-                titleKey = "call";
-                break;
             case "REACTION_NOTIFICATION_SENT":
                 title = event.title;
                 if (!title) titleKey = "reaction";
                 break;
-            case "MESSAGE_REMINDER_DUE":
-                channelId ??= event.savedMessage?.saveData?.channelId;
-                titleKey = "reminder";
-                preview = message?.content;
-                break;
-            case "THREAD_CREATE":
-                channelId = event.channel?.id;
-                guildId = event.channel?.guild_id;
-                titleKey = "thread";
-                preview = event.channel?.name;
-                break;
-            case "STAGE_INSTANCE_UPDATE":
-                channelId = event.instance?.channel_id;
-                guildId = event.instance?.guild_id;
-                titleKey = "stage";
-                preview = event.instance?.topic;
-                break;
-            case "VOICE_STATE_UPDATES": {
-                const state = event.voiceStates?.find(v => v.userId === account);
-                channelId = state?.channelId;
-                guildId = state?.guildId;
-                titleKey = "invite";
-                break;
-            }
+            case "MESSAGE_REMINDER_DUE": if (previews) preview = message?.content; break;
+            case "THREAD_CREATE": preview = event.channel?.name; break;
+            case "STAGE_INSTANCE_UPDATE": preview = event.instance?.topic; break;
             case "ACTIVITY_START":
-                if (!event.userId) return;
-                channelId = ChannelStore.getDMFromUserId(event.userId);
-                friends = !channelId;
                 title = userName(event.userId);
-                if (!title) titleKey = "activity";
                 preview = event.activity?.name;
                 break;
             case "GENERIC_PUSH_NOTIFICATION_SENT":
-            case "NOTIFICATION_CREATE": {
-                const route = event.route ?? event.options?.fallbackDeepLink ?? "";
-                const match = route.match(/^(?:(?:https|discord):\/\/(?:canary\.|ptb\.)?discord\.com)?\/channels\/(\d+|@me)(?:\/(\d+))?(?:\/(\d+))?(?:[?#/]|$)/);
-                guildId = event.trackingProps?.guild_id ?? match?.[1];
-                channelId = event.trackingProps?.channel_id ?? match?.[2];
-                messageId = event.trackingProps?.message_id ?? match?.[3];
-                friends = !channelId && event.options?.isUserAvatar === true && !!snowflake(event.options.tag);
+            case "NOTIFICATION_CREATE":
                 title = event.title;
                 if (!title) titleKey = "notification";
                 break;
-            }
             default:
-                // Discord passes the scheduled event itself inside its two nested handlers.
-                if (event.entity_type == null || !event.guild_id) return;
-                guildId = event.guild_id;
-                channelId = event.channel_id;
-                titleKey = "event";
-                preview = event.name;
+                if (titleKey === "event") preview = event.name;
         }
-
-        channelId = snowflake(channelId);
-        const channel = channelId ? ChannelStore.getChannel(channelId) : undefined;
-        guildId = snowflake(channel?.guild_id) ?? snowflake(guildId);
-        if (!channelId && !guildId && !friends) return;
         const guild = guildId && GuildStore.getGuild(guildId);
         const group = channel?.type === 3;
         const name = channel?.name || event.channel?.name;
@@ -263,10 +330,9 @@ export function capture(event: Notice) {
 
         const sourceKey = source ? undefined : friends ? "friends" : "group";
         const { labels } = currentStrings();
-        const { previews } = settings.store;
         void activate(account);
         add({
-            key: key ?? crypto.randomUUID(),
+            key: key ?? eventKey(event), generic: generic || undefined,
             time: Date.now(), read: false,
             guildId: guildId ?? "@me", channelId, messageId: snowflake(messageId),
             nsfw: channel && restrictedChannel(channel) ? true : undefined, media,

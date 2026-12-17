@@ -12,7 +12,7 @@ const hooks = registerHooks({
         return next(["./history", "./i18n", "./media"].includes(name) ? name + ".ts" : name, context);
     }
 });
-const { capture, captureRestricted, settings } = await import("../capture.ts");
+const { capture, captureRestricted, forDisplay, settings } = await import("../capture.ts");
 const { activate, clearHistory, markRead, removeEntry, setBellHidden, syncReads, useHistory } = await import("../history.ts");
 const { strings, localize } = await import("../i18n.ts");
 const { mediaSummary } = await import("../media.ts");
@@ -398,5 +398,162 @@ test("removing one entry is local, persistent and immune to immediate re-deliver
     await activate(session.id = "100");
     assert.deepEqual(useHistory().items.map(e => [e.key, e.read]), [["message:70", true]]);
     removeEntry("message:70");
+    assert.equal(useHistory().items.length, 0);
+});
+
+test("failed archive reads buffer arrivals and recover without truncating existing rows", async () => {
+    const key = "NotificationInbox:v1:100";
+    capture(message(1));
+    capture(message(2));
+    markRead("message:1");
+    await activate("");
+    await setImmediate();
+    const get = storage.get.bind(storage);
+    storage.get = name => {
+        if (name === key) throw new Error("temporary read failure");
+        return get(name);
+    };
+    try {
+        await activate(session.id);
+        capture(message(3));
+        await setImmediate();
+        clearHistory();
+        assert.equal(useHistory().error, true);
+        assert.equal(useHistory().loading, true);
+        assert.deepEqual(get(key).map(e => e.messageId), ["2", "1"]);
+    } finally {
+        delete storage.get;
+    }
+    capture(message(4));
+    await setImmediate();
+    assert.equal(useHistory().error, false);
+    assert.deepEqual(storage.get(key).map(e => [e.messageId, e.read]),
+        [["4", false], ["3", false], ["2", false], ["1", true]]);
+});
+
+test("automatic retry recovers an idle inbox and is cancelled on account changes", async t => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    capture(message(7));
+    await activate("");
+    await setImmediate();
+    const get = storage.get.bind(storage);
+    storage.get = () => { throw new Error("offline"); };
+    try {
+        await activate(session.id);
+        assert.equal(useHistory().error, true);
+    } finally {
+        delete storage.get;
+    }
+    t.mock.timers.tick(1000);
+    await setImmediate();
+    assert.equal(useHistory().error, false);
+    assert.equal(useHistory().items[0].messageId, "7");
+    storage.get = () => { throw new Error("offline"); };
+    try {
+        await activate(session.id = "200");
+    } finally {
+        delete storage.get;
+    }
+    await activate(session.id = "100");
+    t.mock.timers.tick(30000);
+    await setImmediate();
+    assert.equal(useHistory().account, "100");
+    assert.deepEqual(useHistory().items.map(e => e.messageId), ["7"]);
+});
+
+test("pending NSFW reminders, reactions and generic alerts never read private fields", async () => {
+    session.gate.all = true;
+    const privateMessage = gated(20).message;
+    const events = [
+        { type: "MESSAGE_REMINDER_DUE", savedMessage: { message: privateMessage, saveData: { channelId: "13" } } },
+        { type: "REACTION_NOTIFICATION_SENT", message: privateMessage, reactorUserId: "42" },
+        { type: "GENERIC_PUSH_NOTIFICATION_SENT", route: "/channels/55/13/21" },
+        { type: "NOTIFICATION_CREATE", trackingProps: { channel_id: "14", message_id: "22" } }
+    ];
+    let reads = 0;
+    for (const target of [privateMessage, ...events]) {
+        for (const field of ["content", "attachments", "title", "body"]) {
+            Object.defineProperty(target, field, { get() { reads++; return "private example"; } });
+        }
+    }
+    for (const event of events) capture(event);
+    await setImmediate();
+    assert.equal(reads, 0);
+    assert.equal(useHistory().items.length, 4);
+    for (const e of useHistory().items) {
+        assert.equal(e.titleKey, "restricted");
+        assert.ok(e.nsfw && !e.preview && !e.media);
+    }
+    assert.doesNotMatch(JSON.stringify([...storage.values()]), /private example|Giulia/);
+    session.gate = { all: true, hidden: true };
+    capture({ type: "NOTIFICATION_CREATE", route: "/channels/55/13/23" });
+    session.gate = { all: true, ineligible: true };
+    capture({ type: "NOTIFICATION_CREATE", route: "/channels/55/13/24" });
+    session.gate = { all: true };
+    settings.store.restrictedNotices = false;
+    capture({ type: "NOTIFICATION_CREATE", route: "/channels/55/13/25" });
+    assert.equal(useHistory().items.length, 4);
+});
+
+test("message and generic deliveries share one read state in either order", () => {
+    for (const id of ["75", "76"]) {
+        const rich = message(id);
+        rich.message.attachments = [{ filename: "example.png" }];
+        const push = { type: "NOTIFICATION_CREATE", trackingProps: { channel_id: "10", message_id: id } };
+        capture(id === "75" ? push : rich);
+        markRead("message:" + id);
+        setBellHidden(true);
+        capture(id === "75" ? rich : push);
+        capture({ type: "GENERIC_PUSH_NOTIFICATION_SENT", route: "/channels/55/10/" + id });
+        assert.equal(useHistory().bellHidden, true);
+        const item = useHistory().items[0];
+        assert.equal(item.read, true);
+        assert.deepEqual(item.media, ["photo"]);
+    }
+    assert.equal(useHistory().items.length, 2);
+    capture({ type: "GENERIC_PUSH_NOTIFICATION_SENT", trackingType: "reactions_push_notification", route: "/channels/55/10/76" });
+    capture({ type: "MESSAGE_REMINDER_DUE", savedMessage: message(76) });
+    assert.equal(useHistory().items.filter(e => !e.read).length, 2);
+});
+
+test("clear suppresses repeat delivery without hiding fresh alerts or other accounts", async () => {
+    const reminder = { type: "MESSAGE_REMINDER_DUE", savedMessage: message(80) };
+    const call = { type: "CALL_CREATE", messageId: "81", channelId: "11", ongoingRings: { "100": {} } };
+    capture(message(80));
+    capture(reminder);
+    capture(call);
+    clearHistory();
+    setBellHidden(true);
+    capture({ type: "GENERIC_PUSH_NOTIFICATION_SENT", route: "/channels/55/10/80" });
+    capture({ ...call, type: "CALL_UPDATE" });
+    capture(reminder);
+    assert.equal(useHistory().items.length, 0);
+    assert.equal(useHistory().bellHidden, true);
+    capture(message(82));
+    assert.deepEqual(useHistory().items.map(e => e.messageId), ["82"]);
+    await activate(session.id = "200");
+    capture(message(80));
+    assert.equal(useHistory().items.length, 1);
+});
+
+test("older gated previews are excluded from display and search without changing saved data", () => {
+    const old = {
+        key: "old", channelId: "13", guildId: "55", messageId: "21", title: "private name",
+        preview: "private example", previewKey: "attachment", media: ["photo"], nsfw: true
+    };
+    const masked = localize(forDisplay(old), strings("it").labels);
+    assert.equal(masked.title, "Canale con limiti di età");
+    assert.equal(masked.preview, "");
+    assert.equal(masked.media, undefined);
+    assert.doesNotMatch(JSON.stringify(masked), /private/);
+    session.gate.agreed = true;
+    assert.equal(forDisplay(old).preview, "private example");
+    session.gate.ineligible = true;
+    assert.equal(forDisplay(old).preview, "");
+});
+
+test("inconsistent and unresolved message routes cannot leak an unchecked preview", () => {
+    capture({ type: "NOTIFICATION_CREATE", trackingProps: { channel_id: "10" }, route: "/channels/55/13/120", body: "private" });
+    capture({ type: "NOTIFICATION_CREATE", route: "/channels/55/404/120", body: "private" });
     assert.equal(useHistory().items.length, 0);
 });

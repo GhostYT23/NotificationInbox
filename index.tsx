@@ -9,7 +9,7 @@ import definePlugin from "@utils/types";
 import { RenderModalProps } from "@vencord/discord-types";
 import { closeModal, Modal, NavigationRouter, openModal, React, ReadStateStore, UserStore, useState } from "@webpack/common";
 
-import { capture, captureRestricted, currentStrings, settings } from "./capture";
+import { capture, captureRestricted, currentStrings, forDisplay, settings } from "./capture";
 import { activate, clearHistory, Entry, markRead, removeEntry, setBellHidden, syncReads, useHistory } from "./history";
 import { localize, strings } from "./i18n";
 import { mediaSummary } from "./media";
@@ -34,8 +34,8 @@ function shortcut(e: KeyboardEvent) {
 
 const InboxButton = ErrorBoundary.wrap(() => {
     const t = useStrings();
-    const { items, bellHidden, loading } = useHistory();
-    if (bellHidden || loading) return null;
+    const { items, bellHidden, loading, error } = useHistory();
+    if (bellHidden || (loading && !error)) return null;
     const count = items.filter(e => !e.read).length;
     return (
         <div className="vc-ni-anchor">
@@ -54,7 +54,7 @@ const Inbox = ErrorBoundary.wrap((props: RenderModalProps) => {
     const stamp = React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
     const history = useHistory();
     const { loading, error, account, bellHidden } = history;
-    const items = React.useMemo(() => history.items.map(e => ({
+    const items = React.useMemo(() => history.items.map(forDisplay).map(e => ({
         ...localize(e, t.labels),
         nsfw: e.nsfw || e.titleKey === "restricted",
         mediaText: mediaSummary(e.media, t.labels)

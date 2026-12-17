@@ -73,6 +73,8 @@ var removed = /* @__PURE__ */ new Set();
 var state = { bellHidden: false, account: "", items: [], loading: false, error: false };
 var generation = 0;
 var writes = Promise.resolve();
+var retry;
+var retryDelay = 1e3;
 function publish(change) {
   state = { ...state, ...change };
   for (const listener of listeners) listener();
@@ -113,14 +115,26 @@ function save(leaving = false) {
   });
 }
 async function activate(account) {
-  if (account === state.account) return;
+  if (account === state.account) {
+    if (retry != null) {
+      clearTimeout(retry);
+      retry = void 0;
+      await loadHistory(account, generation, retryDelay);
+    }
+    return;
+  }
+  clearTimeout(retry);
+  retry = void 0;
   if (state.loading && state.items.length) save(true);
   const token = ++generation;
   removed.clear();
   publish({ account, bellHidden: false, loading: !!account, items: [], error: false });
-  if (!account) return;
+  if (account) await loadHistory(account, token, retryDelay);
+}
+async function loadHistory(account, token, delay) {
   try {
     await writes;
+    if (token !== generation) return;
     const [old = [], hidden] = await Promise.all([
       DataStore.get(storageKey(account)),
       DataStore.get(bellKey(account))
@@ -130,14 +144,28 @@ async function activate(account) {
     const pending = state.items.filter((e) => !known.has(e.key));
     const items = merge(pending, old);
     const synced = applyReads(items);
-    publish({ items: synced, bellHidden: hidden === true && !pending.length, loading: false });
+    publish({ items: synced, bellHidden: hidden === true && !pending.length, loading: false, error: false });
     if (pending.length || synced !== items) save();
   } catch {
-    if (token === generation) publish({ error: true, loading: false });
+    if (token !== generation) return;
+    publish({ error: true });
+    retry = setTimeout(() => {
+      retry = void 0;
+      if (token === generation) void loadHistory(account, token, Math.min(delay * 2, 3e4));
+    }, delay);
   }
 }
 function add(entry) {
-  if (!state.account || removed.has(entry.key) || state.items.some((e) => e.key === entry.key)) return;
+  if (!state.account || removed.has(entry.key)) return;
+  const existing = state.items.find((e) => e.key === entry.key);
+  if (existing) {
+    if (existing.generic && !entry.generic && existing.channelId === entry.channelId) {
+      const updated = { ...entry, time: existing.time, read: existing.read };
+      publish({ items: state.items.map((e) => e === existing ? updated : e) });
+      save();
+    }
+    return;
+  }
   publish({ bellHidden: false, items: [...applyReads([entry]), ...state.items.slice(0, limit - 1)] });
   save();
 }
@@ -178,16 +206,22 @@ function removeEntry(key) {
   if (state.loading || !state.account || state.account !== import_common.UserStore.getCurrentUser()?.id) return;
   const items = state.items.filter((entry) => entry.key !== key);
   if (items.length === state.items.length) return;
-  if (removed.size >= limit) removed.delete(removed.values().next().value);
-  removed.add(key);
+  rememberRemoval(key);
   publish({ items });
   save();
 }
+function rememberRemoval(key) {
+  if (removed.size >= limit) removed.delete(removed.values().next().value);
+  removed.add(key);
+}
 function markRead(key) {
+  if (!state.account || state.account !== import_common.UserStore.getCurrentUser()?.id || state.loading && !key) return;
   publish({ items: state.items.map((e) => !e.read && (!key || e.key === key) ? { ...e, read: true } : e) });
   save();
 }
 function clearHistory() {
+  if (state.loading || !state.account || state.account !== import_common.UserStore.getCurrentUser()?.id) return;
+  for (const entry of state.items) rememberRemoval(entry.key);
   publish({ items: [] });
   save();
 }
@@ -431,6 +465,24 @@ function restrictedChannel(channel) {
 function waitingForConfirmation(channel) {
   return restrictedChannel(channel) && (import_common2.UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(channel.guild_id));
 }
+function forDisplay(entry) {
+  if (entry.guildId === "@me" || entry.titleKey === "restricted") return entry;
+  try {
+    const channel = entry.channelId ? import_common2.ChannelStore.getChannel(entry.channelId) : void 0;
+    if (!entry.nsfw && (!channel || !restrictedChannel(channel))) return entry;
+    if (channel && import_common2.UserStore.getCurrentUser()?.nsfwAllowed === true && Agreement.didAgree(entry.guildId)) return entry;
+  } catch {
+  }
+  return {
+    ...entry,
+    nsfw: true,
+    titleKey: "restricted",
+    title: "",
+    previewKey: void 0,
+    preview: "",
+    media: void 0
+  };
+}
 function mentionsAccount(message, guildId, account) {
   if (message.mentions?.some((user) => user.id === account)) return true;
   if (message.mention_everyone && !import_common2.UserGuildSettingsStore.isSuppressEveryoneEnabled(guildId)) return true;
@@ -438,41 +490,55 @@ function mentionsAccount(message, guildId, account) {
   const member = import_common2.GuildMemberStore.getMember(guildId, account);
   return message.mention_roles.some((role) => member?.roles.includes(role));
 }
+var eventKeys = /* @__PURE__ */ new WeakMap();
+function eventKey(event) {
+  let key = eventKeys.get(event);
+  if (!key) {
+    key = crypto.randomUUID();
+    eventKeys.set(event, key);
+  }
+  return key;
+}
 function captureRestricted(event) {
   try {
     const { message } = event;
     if (!message || event.optimistic || !settings.store.restrictedNotices) return;
     const channel = import_common2.ChannelStore.getChannel(message.channel_id);
     if (!channel?.guild_id || !waitingForConfirmation(channel)) return;
-    const user = import_common2.UserStore.getCurrentUser();
-    const author = message.author?.id;
-    const guildId = snowflake(channel.guild_id);
     const channelId = snowflake(message.channel_id);
     const messageId = snowflake(message.id);
-    if (!user?.nsfwAllowed || !guildId || !channelId || !messageId || !author || author === user.id) return;
-    if (event.channelId && event.channelId !== channelId || message.guild_id && message.guild_id !== guildId) return;
-    if (((message.flags ?? 0) & 1 << 12) !== 0 || channel.isManaged() || !import_common2.PermissionStore.can(import_common2.PermissionsBits.VIEW_CHANNEL, channel) || import_common2.RelationshipStore.isBlockedOrIgnored(author) || import_common2.SelfPresenceStore.getStatus() === "dnd" || Family.isCurrentUserInRestrictedHours() || RequiredAction.hasAction()) return;
-    const prefs = import_common2.UserGuildSettingsStore;
-    if (prefs.isGuildOrCategoryOrChannelMuted(guildId, channelId) || prefs.allowNoMessages(channel)) return;
-    if (!prefs.allowAllMessages(channel) && !mentionsAccount(message, guildId, user.id)) return;
-    const guild = import_common2.GuildStore.getGuild(guildId);
-    if (!guild) return;
-    void activate(user.id);
-    add({
-      key: "message:" + messageId,
-      time: Date.now(),
-      read: false,
-      guildId,
-      channelId,
-      messageId,
-      source: clean(guild.name + " \u203A #" + (channel.name || channelId)),
-      nsfw: true,
-      titleKey: "restricted",
-      title: currentStrings().labels.restricted,
-      preview: ""
-    });
+    if (!channelId || !messageId || !message.author?.id || message.author.id === import_common2.UserStore.getCurrentUser()?.id) return;
+    recordRestricted(event, channel, channelId, messageId, "message:" + messageId);
   } catch {
   }
+}
+function recordRestricted(event, channel, channelId, messageId, key) {
+  const user = import_common2.UserStore.getCurrentUser();
+  const guildId = snowflake(channel.guild_id);
+  const message = event.savedMessage?.message ?? event.message;
+  const author = message?.author?.id;
+  if (!user?.nsfwAllowed || !guildId || event.optimistic || !settings.store.restrictedNotices) return;
+  if (event.channelId && event.channelId !== channelId || message?.guild_id && message.guild_id !== guildId) return;
+  if (((message?.flags ?? 0) & 1 << 12) !== 0 || channel.isManaged() || !import_common2.PermissionStore.can(import_common2.PermissionsBits.VIEW_CHANNEL, channel) || author && import_common2.RelationshipStore.isBlockedOrIgnored(author) || event.reactorUserId && import_common2.RelationshipStore.isBlockedOrIgnored(event.reactorUserId) || import_common2.SelfPresenceStore.getStatus() === "dnd" || Family.isCurrentUserInRestrictedHours() || RequiredAction.hasAction()) return;
+  const prefs = import_common2.UserGuildSettingsStore;
+  if (prefs.isGuildOrCategoryOrChannelMuted(guildId, channelId) || prefs.allowNoMessages(channel)) return;
+  if (!prefs.allowAllMessages(channel) && (!message || !mentionsAccount(message, guildId, user.id))) return;
+  const guild = import_common2.GuildStore.getGuild(guildId);
+  if (!guild) return;
+  void activate(user.id);
+  add({
+    key,
+    time: Date.now(),
+    read: false,
+    guildId,
+    channelId,
+    messageId,
+    source: clean(guild.name + " \u203A #" + (channel.name || channelId)),
+    nsfw: true,
+    titleKey: "restricted",
+    title: currentStrings().labels.restricted,
+    preview: ""
+  });
 }
 function capture(event) {
   try {
@@ -486,19 +552,92 @@ function capture(event) {
     let titleKey;
     let previewKey;
     let media;
-    let preview = event.body;
     let key;
     let friends = false;
+    let generic = false;
+    switch (event.type) {
+      case "MESSAGE_CREATE":
+      case "RPC_NOTIFICATION_CREATE":
+        if (!message || message.author?.id === account || !snowflake(message.id)) return;
+        key = "message:" + message.id;
+        break;
+      case "CALL_CREATE":
+      case "CALL_UPDATE":
+        if (event.ongoingRings?.[account] == null || !event.messageId) return;
+        key = "call:" + event.messageId;
+        titleKey = "call";
+        break;
+      case "REACTION_NOTIFICATION_SENT":
+        break;
+      case "MESSAGE_REMINDER_DUE":
+        channelId ??= event.savedMessage?.saveData?.channelId;
+        titleKey = "reminder";
+        break;
+      case "THREAD_CREATE":
+        channelId = event.channel?.id;
+        guildId = event.channel?.guild_id;
+        titleKey = "thread";
+        break;
+      case "STAGE_INSTANCE_UPDATE":
+        channelId = event.instance?.channel_id;
+        guildId = event.instance?.guild_id;
+        titleKey = "stage";
+        break;
+      case "VOICE_STATE_UPDATES": {
+        const state2 = event.voiceStates?.find((v) => v.userId === account);
+        channelId = state2?.channelId;
+        guildId = state2?.guildId;
+        titleKey = "invite";
+        break;
+      }
+      case "ACTIVITY_START":
+        if (!event.userId) return;
+        channelId = import_common2.ChannelStore.getDMFromUserId(event.userId);
+        friends = !channelId;
+        break;
+      case "GENERIC_PUSH_NOTIFICATION_SENT":
+      case "NOTIFICATION_CREATE": {
+        const route = event.route ?? event.options?.fallbackDeepLink ?? "";
+        const match = route.match(/^(?:(?:https|discord):\/\/(?:canary\.|ptb\.)?discord\.com)?\/channels\/(\d+|@me)(?:\/(\d+))?(?:\/(\d+))?(?:[?#/]|$)/);
+        const tracked = event.trackingProps?.channel_id;
+        if (tracked && match?.[2] && tracked !== match[2]) return;
+        guildId = event.trackingProps?.guild_id ?? match?.[1] ?? guildId;
+        channelId = event.trackingProps?.channel_id ?? match?.[2] ?? channelId;
+        messageId = event.trackingProps?.message_id ?? match?.[3] ?? messageId;
+        friends = !channelId && event.options?.isUserAvatar === true && !!snowflake(event.options.tag);
+        const kind = event.trackingProps?.notif_type ?? event.trackingType ?? "";
+        if (snowflake(messageId) && snowflake(channelId) && !/reaction|remind|call/i.test(kind)) {
+          key = "message:" + messageId;
+          generic = true;
+        }
+        break;
+      }
+      default:
+        if (event.entity_type == null || !event.guild_id) return;
+        guildId = event.guild_id;
+        channelId = event.channel_id;
+        titleKey = "event";
+    }
+    channelId = snowflake(channelId);
+    messageId = snowflake(messageId);
+    const channel = channelId ? import_common2.ChannelStore.getChannel(channelId) : void 0;
+    guildId = snowflake(channel?.guild_id) ?? snowflake(guildId);
+    if (!channelId && !guildId && !friends) return;
+    if (messageId && !channel) return;
+    if (channel && channelId && waitingForConfirmation(channel)) {
+      if (event.type === "MESSAGE_CREATE" || event.type === "RPC_NOTIFICATION_CREATE") return captureRestricted(event);
+      if (messageId) recordRestricted(event, channel, channelId, messageId, key ?? eventKey(event));
+      return;
+    }
+    const { previews } = settings.store;
+    let preview = previews ? event.body : void 0;
     switch (event.type) {
       case "MESSAGE_CREATE":
       case "RPC_NOTIFICATION_CREATE": {
-        if (!message || message.author?.id === account) return;
-        const target = import_common2.ChannelStore.getChannel(message.channel_id);
-        if (target && waitingForConfirmation(target)) return captureRestricted(event);
-        key = "message:" + message.id;
+        if (!message) return;
         title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
         if (!title) titleKey = "message";
-        if (settings.store.previews) {
+        if (previews) {
           const { kinds, caption } = describeMedia(message);
           if (kinds.length) {
             preview = caption;
@@ -513,81 +652,41 @@ function capture(event) {
         }
         break;
       }
-      case "CALL_CREATE":
-      case "CALL_UPDATE":
-        if (event.ongoingRings?.[account] == null || !event.messageId) return;
-        key = "call:" + event.messageId;
-        titleKey = "call";
-        break;
       case "REACTION_NOTIFICATION_SENT":
         title = event.title;
         if (!title) titleKey = "reaction";
         break;
       case "MESSAGE_REMINDER_DUE":
-        channelId ??= event.savedMessage?.saveData?.channelId;
-        titleKey = "reminder";
-        preview = message?.content;
+        if (previews) preview = message?.content;
         break;
       case "THREAD_CREATE":
-        channelId = event.channel?.id;
-        guildId = event.channel?.guild_id;
-        titleKey = "thread";
         preview = event.channel?.name;
         break;
       case "STAGE_INSTANCE_UPDATE":
-        channelId = event.instance?.channel_id;
-        guildId = event.instance?.guild_id;
-        titleKey = "stage";
         preview = event.instance?.topic;
         break;
-      case "VOICE_STATE_UPDATES": {
-        const state2 = event.voiceStates?.find((v) => v.userId === account);
-        channelId = state2?.channelId;
-        guildId = state2?.guildId;
-        titleKey = "invite";
-        break;
-      }
       case "ACTIVITY_START":
-        if (!event.userId) return;
-        channelId = import_common2.ChannelStore.getDMFromUserId(event.userId);
-        friends = !channelId;
         title = userName(event.userId);
-        if (!title) titleKey = "activity";
         preview = event.activity?.name;
         break;
       case "GENERIC_PUSH_NOTIFICATION_SENT":
-      case "NOTIFICATION_CREATE": {
-        const route = event.route ?? event.options?.fallbackDeepLink ?? "";
-        const match = route.match(/^(?:(?:https|discord):\/\/(?:canary\.|ptb\.)?discord\.com)?\/channels\/(\d+|@me)(?:\/(\d+))?(?:\/(\d+))?(?:[?#/]|$)/);
-        guildId = event.trackingProps?.guild_id ?? match?.[1];
-        channelId = event.trackingProps?.channel_id ?? match?.[2];
-        messageId = event.trackingProps?.message_id ?? match?.[3];
-        friends = !channelId && event.options?.isUserAvatar === true && !!snowflake(event.options.tag);
+      case "NOTIFICATION_CREATE":
         title = event.title;
         if (!title) titleKey = "notification";
         break;
-      }
       default:
-        if (event.entity_type == null || !event.guild_id) return;
-        guildId = event.guild_id;
-        channelId = event.channel_id;
-        titleKey = "event";
-        preview = event.name;
+        if (titleKey === "event") preview = event.name;
     }
-    channelId = snowflake(channelId);
-    const channel = channelId ? import_common2.ChannelStore.getChannel(channelId) : void 0;
-    guildId = snowflake(channel?.guild_id) ?? snowflake(guildId);
-    if (!channelId && !guildId && !friends) return;
     const guild = guildId && import_common2.GuildStore.getGuild(guildId);
     const group = channel?.type === 3;
     const name = channel?.name || event.channel?.name;
     const source = guildId ? [guild && guild.name || "Server " + guildId, channelId && "#" + (name || channelId)].filter(Boolean).join("  \u203A  ") : friends ? "" : group ? name || channel?.rawRecipients?.map((u) => u.username).join(", ") || "" : "DM \xB7 " + (userName(channel?.getRecipientId?.()) || message?.author?.username || channelId);
     const sourceKey = source ? void 0 : friends ? "friends" : "group";
     const { labels } = currentStrings();
-    const { previews } = settings.store;
     void activate(account);
     add({
-      key: key ?? crypto.randomUUID(),
+      key: key ?? eventKey(event),
+      generic: generic || void 0,
       time: Date.now(),
       read: false,
       guildId: guildId ?? "@me",
@@ -624,8 +723,8 @@ function shortcut(e) {
 }
 var InboxButton = import_ErrorBoundary.default.wrap(() => {
   const t = useStrings();
-  const { items, bellHidden, loading } = useHistory();
-  if (bellHidden || loading) return null;
+  const { items, bellHidden, loading, error } = useHistory();
+  if (bellHidden || loading && !error) return null;
   const count = items.filter((e) => !e.read).length;
   return /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-anchor" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-bell", "aria-label": `${t.inbox}, ${count} ${t.unread}`, title: `${t.inbox} \xB7 ${t.shortcut}`, onClick: openInbox }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "23", height: "23", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7ZM10 20a2.5 2.5 0 0 0 4 0" })), count > 0 && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, count > 99 ? "99+" : count)));
 }, { noop: true });
@@ -634,7 +733,7 @@ var Inbox = import_ErrorBoundary.default.wrap((props) => {
   const stamp = import_common3.React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
   const history = useHistory();
   const { loading, error, account, bellHidden } = history;
-  const items = import_common3.React.useMemo(() => history.items.map((e) => ({
+  const items = import_common3.React.useMemo(() => history.items.map(forDisplay).map((e) => ({
     ...localize(e, t.labels),
     nsfw: e.nsfw || e.titleKey === "restricted",
     mediaText: mediaSummary(e.media, t.labels)

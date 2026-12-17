@@ -17,6 +17,7 @@ export interface Entry {
     source: string;
     title: string;
     preview: string;
+    generic?: boolean;
     nsfw?: boolean;
     media?: MediaKind[];
     titleKey?: Label;
@@ -30,6 +31,8 @@ const removed = new Set<string>();
 let state = { bellHidden: false, account: "", items: [] as Entry[], loading: false, error: false };
 let generation = 0;
 let writes = Promise.resolve();
+let retry: ReturnType<typeof setTimeout> | undefined;
+const retryDelay = 1000;
 
 function publish(change: Partial<typeof state>) {
     state = { ...state, ...change };
@@ -78,15 +81,27 @@ function save(leaving = false) {
 }
 
 export async function activate(account: string) {
-    if (account === state.account) return;
+    if (account === state.account) {
+        if (retry != null) {
+            clearTimeout(retry);
+            retry = undefined;
+            await loadHistory(account, generation, retryDelay);
+        }
+        return;
+    }
+    clearTimeout(retry);
+    retry = undefined;
     if (state.loading && state.items.length) save(true);
     const token = ++generation;
     removed.clear();
     publish({ account, bellHidden: false, loading: !!account, items: [], error: false });
-    if (!account) return;
+    if (account) await loadHistory(account, token, retryDelay);
+}
 
+async function loadHistory(account: string, token: number, delay: number) {
     try {
         await writes;
+        if (token !== generation) return;
         const [old = [], hidden] = await Promise.all([
             DataStore.get<Entry[]>(storageKey(account)),
             DataStore.get<boolean>(bellKey(account))
@@ -96,15 +111,33 @@ export async function activate(account: string) {
         const pending = state.items.filter(e => !known.has(e.key));
         const items = merge(pending, old);
         const synced = applyReads(items);
-        publish({ items: synced, bellHidden: hidden === true && !pending.length, loading: false });
+        publish({ items: synced, bellHidden: hidden === true && !pending.length, loading: false, error: false });
         if (pending.length || synced !== items) save();
     } catch {
-        if (token === generation) publish({ error: true, loading: false });
+        if (token !== generation) return;
+        // A failed read is not an empty archive. Keep buffering in memory and
+        // prevent snapshot writes until we can merge with the existing rows.
+        publish({ error: true });
+        retry = setTimeout(() => {
+            retry = undefined;
+            if (token === generation) void loadHistory(account, token, Math.min(delay * 2, 30000));
+        }, delay);
     }
 }
 
 export function add(entry: Entry) {
-    if (!state.account || removed.has(entry.key) || state.items.some(e => e.key === entry.key)) return;
+    if (!state.account || removed.has(entry.key)) return;
+    const existing = state.items.find(e => e.key === entry.key);
+    if (existing) {
+        // A generic desktop alert can arrive before the full message. Enrich
+        // that row in place without waking the bell or resetting its timestamp.
+        if (existing.generic && !entry.generic && existing.channelId === entry.channelId) {
+            const updated = { ...entry, time: existing.time, read: existing.read };
+            publish({ items: state.items.map(e => e === existing ? updated : e) });
+            save();
+        }
+        return;
+    }
     publish({ bellHidden: false, items: [...applyReads([entry]), ...state.items.slice(0, limit - 1)] });
     save();
 }
@@ -152,19 +185,26 @@ export function removeEntry(key: string) {
     if (state.loading || !state.account || state.account !== UserStore.getCurrentUser()?.id) return;
     const items = state.items.filter(entry => entry.key !== key);
     if (items.length === state.items.length) return;
-    // Ignore a second delivery of the same event via Discord's other notification path.
-    if (removed.size >= limit) removed.delete(removed.values().next().value!);
-    removed.add(key);
+    rememberRemoval(key);
     publish({ items });
     save();
 }
 
+// Keep only recent event keys in memory, never previews or deleted entries.
+function rememberRemoval(key: string) {
+    if (removed.size >= limit) removed.delete(removed.values().next().value!);
+    removed.add(key);
+}
+
 export function markRead(key?: string) {
+    if (!state.account || state.account !== UserStore.getCurrentUser()?.id || (state.loading && !key)) return;
     publish({ items: state.items.map(e => !e.read && (!key || e.key === key) ? { ...e, read: true } : e) });
     save();
 }
 
 export function clearHistory() {
+    if (state.loading || !state.account || state.account !== UserStore.getCurrentUser()?.id) return;
+    for (const entry of state.items) rememberRemoval(entry.key);
     publish({ items: [] });
     save();
 }
