@@ -1,0 +1,17 @@
+changelog:
+  categories:
+    - title: Fixes and compatibility
+      labels:
+        - bug
+        - regression
+        - installation
+    - title: New features
+      labels:
+        - enhancement
+    - title: Documentation and translations
+      labels:
+        - documentation
+        - italiano
+    - title: Other changes
+      labels:
+        - "*"

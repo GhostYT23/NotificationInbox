@@ -6,3 +6,6 @@ contact_links:
   - name: Risoluzione dei problemi · Italiano
     url: https://github.com/GhostYT23/NotificationInbox/blob/main/docs/italiano.md#risoluzione-dei-problemi
     about: Controlla le soluzioni per notifiche mancanti, campanella e installazione su Windows.
+  - name: Security · Sicurezza
+    url: https://github.com/GhostYT23/NotificationInbox/security/policy
+    about: Keep sensitive details out of public issues. Non pubblicare dettagli sensibili nelle issue.

@@ -1,4 +1,4 @@
-name: Chiedi aiuto
+name: IT · Chiedi aiuto
 description: Chiedi come usare il plugin o segnala istruzioni poco chiare.
 labels:
   - question
@@ -9,7 +9,7 @@ body:
     attributes:
       value: '[Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima
         di aprirne una nuova. **Questa pagina è pubblica.** Oscura token, nomi, ID, percorsi personali e messaggi
-        privati anche nelle schermate. Non pubblicare dettagli di vulnerabilità.'
+        privati anche nelle schermate. Per le vulnerabilità segui le [istruzioni di sicurezza](https://github.com/GhostYT23/NotificationInbox/security/policy#italiano).'
   - type: textarea
     id: question
     attributes:

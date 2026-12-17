@@ -1,4 +1,4 @@
-name: Request a feature
+name: EN · Request a feature
 description: Suggest a change to the inbox or its controls.
 labels:
   - enhancement
@@ -8,7 +8,7 @@ body:
     attributes:
       value: '[Search existing reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before
         opening a new one. **This issue is public.** Remove tokens, names, IDs, personal paths and private messages
-        from text and screenshots. Do not post security vulnerabilities here.'
+        from text and screenshots. For vulnerabilities, follow the [security policy](https://github.com/GhostYT23/NotificationInbox/security/policy).'
   - type: textarea
     id: need
     attributes:

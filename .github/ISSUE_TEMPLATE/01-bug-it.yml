@@ -1,4 +1,4 @@
-name: Segnala un bug
+name: IT · Segnala un bug
 description: Notifiche mancanti o doppie, navigazione, interfaccia o cronologia.
 labels:
   - bug
@@ -9,7 +9,7 @@ body:
     attributes:
       value: '[Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima
         di aprirne una nuova. **Questa pagina è pubblica.** Oscura token, nomi, ID, percorsi personali e messaggi
-        privati anche nelle schermate. Non pubblicare dettagli di vulnerabilità.'
+        privati anche nelle schermate. Per le vulnerabilità segui le [istruzioni di sicurezza](https://github.com/GhostYT23/NotificationInbox/security/policy#italiano).'
   - type: dropdown
     id: area
     attributes:
@@ -19,8 +19,32 @@ body:
         - Destinazione sbagliata
         - Campanella, contatore o grafica
         - Cronologia o stato di lettura
+        - Allegati e anteprime
+        - Canali con limiti di età
         - Impostazioni o traduzioni
         - Altro
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Installazione di Vencord
+      options:
+        - Vencord
+        - Orion
+        - Sorgenti (pnpm inject)
+        - Altro o non so
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Con quale frequenza succede?
+      options:
+        - Sempre
+        - A volte
+        - Una sola volta
+        - Non so
     validations:
       required: true
   - type: input
@@ -29,7 +53,7 @@ body:
       label: Sistema e versioni
       description: Indica sistema operativo, versione di Discord, release di NotificationInbox e versione di Vencord
         o Orion se nota. Trovi la release nel nome della cartella dello ZIP.
-      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.2.2 · Orion v4.11.7
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.0 · Orion v4.11.7
     validations:
       required: true
   - type: textarea
@@ -52,3 +76,8 @@ body:
       label: Dettagli della notifica
       description: Se manca un avviso, indica tipo di notifica, se Discord era in primo piano, impostazioni del
         canale e se hai sentito un suono o visto un banner.
+  - type: input
+    id: previous
+    attributes:
+      label: Ultima versione funzionante, se nota
+      description: Indica eventuali aggiornamenti di Discord, Vencord o Orion avvenuti nello stesso periodo.

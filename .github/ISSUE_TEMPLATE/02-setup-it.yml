@@ -1,4 +1,4 @@
-name: Problema di installazione o aggiornamento
+name: IT · Problema di installazione o aggiornamento
 description: Script Windows, Orion, rimozione o compilazione dai sorgenti.
 labels:
   - bug
@@ -10,7 +10,7 @@ body:
     attributes:
       value: '[Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima
         di aprirne una nuova. **Questa pagina è pubblica.** Oscura token, nomi, ID, percorsi personali e messaggi
-        privati anche nelle schermate. Non pubblicare dettagli di vulnerabilità.'
+        privati anche nelle schermate. Per le vulnerabilità segui le [istruzioni di sicurezza](https://github.com/GhostYT23/NotificationInbox/security/policy#italiano).'
   - type: dropdown
     id: method
     attributes:
@@ -24,13 +24,35 @@ body:
         - Altro
     validations:
       required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Installazione di Vencord
+      options:
+        - Vencord
+        - Orion
+        - Sorgenti (pnpm inject)
+        - Altro o non so
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Con quale frequenza succede?
+      options:
+        - Sempre
+        - A volte
+        - Una sola volta
+        - Non so
+    validations:
+      required: true
   - type: input
     id: environment
     attributes:
       label: Sistema e versioni
       description: Indica sistema operativo, versione di Discord, release di NotificationInbox e versione di Vencord
         o Orion se nota. Trovi la release nel nome della cartella dello ZIP.
-      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.2.2 · Orion v4.11.7
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.0 · Orion v4.11.7
     validations:
       required: true
   - type: textarea
@@ -48,3 +70,8 @@ body:
       description: Incolla solo le righe utili. Sostituisci la cartella utente con %USERPROFILE%. Lascia vuoto se
         non è comparso alcun errore.
       render: text
+  - type: input
+    id: previous
+    attributes:
+      label: Ultima versione funzionante, se nota
+      description: Indica eventuali aggiornamenti di Discord, Vencord o Orion avvenuti nello stesso periodo.

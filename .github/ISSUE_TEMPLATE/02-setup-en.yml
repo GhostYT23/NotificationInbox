@@ -1,4 +1,4 @@
-name: Installation or update problem
+name: EN · Installation or update problem
 description: Windows scripts, Orion, removal or a build from source.
 labels:
   - bug
@@ -9,7 +9,7 @@ body:
     attributes:
       value: '[Search existing reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before
         opening a new one. **This issue is public.** Remove tokens, names, IDs, personal paths and private messages
-        from text and screenshots. Do not post security vulnerabilities here.'
+        from text and screenshots. For vulnerabilities, follow the [security policy](https://github.com/GhostYT23/NotificationInbox/security/policy).'
   - type: dropdown
     id: method
     attributes:
@@ -23,13 +23,35 @@ body:
         - Other
     validations:
       required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Vencord installation
+      options:
+        - Vencord
+        - Orion
+        - Source build (pnpm inject)
+        - Other or unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does this happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once
+        - Not sure
+    validations:
+      required: true
   - type: input
     id: environment
     attributes:
       label: System and versions
       description: Include your OS, Discord channel, NotificationInbox release and Vencord or Orion version if known.
         The ZIP folder name includes the release.
-      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.2.2 · Orion v4.11.7
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.5.0 · Orion v4.11.7
     validations:
       required: true
   - type: textarea
@@ -47,3 +69,8 @@ body:
       description: Paste only the relevant lines. Replace your user folder with %USERPROFILE%. Leave blank if no
         error appeared.
       render: text
+  - type: input
+    id: previous
+    attributes:
+      label: Last working version, if known
+      description: Mention any Discord, Vencord or Orion update around the same time.

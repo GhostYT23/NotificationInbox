@@ -13,7 +13,7 @@ Check the [troubleshooting guide](../README.md#troubleshooting) and [search open
 | A feature is missing | [Feature request](https://github.com/GhostYT23/NotificationInbox/issues/new?template=03-feature-en.yml) | Describe a real task and the result you want. |
 | You need help or the guide is unclear | [Question](https://github.com/GhostYT23/NotificationInbox/issues/new?template=04-help-en.yml) | Link the relevant section and explain where you got stuck. |
 
-**Everything posted here is public.** Use fictional examples. Crop screenshots, hide names and IDs, and replace your Windows user folder with `%USERPROFILE%`. Never attach tokens, private messages, inbox exports, client bundles or entire logs. For a suspected security issue, use **Security → Report a vulnerability** if available. If unavailable, request a private contact through the question form without including any vulnerability details.
+**Everything posted here is public.** Use fictional examples. Crop screenshots, hide names and IDs, and replace your Windows user folder with `%USERPROFILE%`. Never attach tokens, private messages, inbox exports, client bundles or entire logs. For suspected vulnerabilities, follow the [security policy](SECURITY.md#english).
 
 ## Italiano
 
@@ -26,4 +26,4 @@ Leggi la [guida alla risoluzione dei problemi](../docs/italiano.md#risoluzione-d
 | Manca una funzione | [Proposta](https://github.com/GhostYT23/NotificationInbox/issues/new?template=03-feature-it.yml) | Descrivi un caso concreto e il risultato che vorresti. |
 | Ti serve aiuto o una guida è poco chiara | [Domanda](https://github.com/GhostYT23/NotificationInbox/issues/new?template=04-help-it.yml) | Indica la sezione della guida e il punto in cui ti sei bloccato. |
 
-**Tutto quello che pubblichi qui è pubblico.** Usa esempi fittizi. Ritaglia le schermate, oscura nomi e ID e sostituisci la cartella utente di Windows con `%USERPROFILE%`. Non allegare token, messaggi privati, cronologie, file del client o log completi. Per un problema di sicurezza usa **Security → Report a vulnerability** se disponibile. Se manca questa opzione, chiedi un contatto privato nel modulo per le domande senza pubblicare dettagli della vulnerabilità.
+**Tutto quello che pubblichi qui è pubblico.** Usa esempi fittizi. Ritaglia le schermate, oscura nomi e ID e sostituisci la cartella utente di Windows con `%USERPROFILE%`. Non allegare token, messaggi privati, cronologie, file del client o log completi. Per le vulnerabilità segui le [istruzioni di sicurezza](SECURITY.md#italiano).
