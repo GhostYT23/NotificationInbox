@@ -41,7 +41,7 @@ Dopo le modifiche a sorgenti, CSS o `windows/bridge.template.txt`, esegui `node 
 
 Il file batch richiama `windows/setup.js` con il motore JScript di Windows. Il codice cerca un solo punto di inserimento prima dell’avvio del gestore dei plugin. La rimozione elimina il blocco delimitato dai marcatori. Mantieni il file di configurazione compatibile con JScript classico.
 
-Le prove sui file pubblicati di Vencord 1.15.22 e Orion v4.11.7 hanno verificato la sintassi dopo la modifica, la reinstallazione e il ripristino byte per byte. Su Windows i test usano Windows Script Host, ADO e MSXML per leggere un file ASAR di prova e controllare la scrittura in UTF-8. GitHub Actions esegue questa verifica su Windows. I test dei processi simulano Discord. Chiusura e riapertura di Discord su Windows reale restano da verificare.
+Abbiamo provato gli aggiornamenti dalla v1.2.0 alla v1.5.0 su tre copie di Vencord, una standard, una con il plugin OrionQuests e una compilata dai sorgenti. Ogni file ripristinato era identico all’originale byte per byte. Altri test coprono più plugin contemporaneamente, codice aggiunto in fondo al file e plugin installati in seguito. Dalla v1.5.1 un checksum rileva modifiche accidentali al blocco di NotificationInbox. Per i blocchi precedenti si controlla solo la struttura. Su Windows i test usano Windows Script Host, ADO e MSXML per leggere un file ASAR di prova e controllare la scrittura in UTF-8. GitHub Actions esegue questa verifica su Windows. I test dei processi simulano Discord. Chiusura e riapertura di Discord su Windows reale restano da verificare.
 
 ### Verifica manuale
 
@@ -78,7 +78,7 @@ Per aprire una segnalazione usa i [moduli GitHub](https://github.com/GhostYT23/N
 
 [Tutte le etichette](https://github.com/GhostYT23/NotificationInbox/labels) · [Priorità alta](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22priority%3A+high%22) · [In attesa di dettagli](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+info%22)
 
-I moduli assegnano il tipo di segnalazione e l’etichetta per l’italiano. All’apertura, il workflow usa i primi due menu per riconoscere area, tipo di installazione e script Windows. Non assegna priorità né chiude segnalazioni. Dopo eventuali modifiche correggi le etichette a mano. Se cambi i menu aggiorna anche lo [script di classificazione](../.github/scripts/triage.mjs).
+I moduli assegnano il tipo di segnalazione e l’etichetta per l’italiano. All’apertura, il workflow usa i primi due menu per riconoscere area, tipo di installazione e script Windows. Il campo facoltativo **Plugin aggiuntivi** accetta più nomi. Se compilato, aggiunge l’etichetta generica `additional plugins`. Non assegna priorità né chiude segnalazioni. Dopo eventuali modifiche correggi le etichette a mano. Se cambi i campi aggiorna anche lo [script di classificazione](../.github/scripts/triage.mjs).
 
 Scegli una sola priorità dopo aver controllato impatto e riproducibilità.
 

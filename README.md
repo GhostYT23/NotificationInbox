@@ -4,7 +4,7 @@
 
 **Find the Discord ping you missed.** NotificationInbox gives you a searchable local history, direct links to messages and synced read status. Available in English and Italian. *By [GhostYT23](https://github.com/GhostYT23)*
 
-**[Download v1.5.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
+**[Download v1.5.1 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
 **Press Alt + Shift + N** or click the bell below Home. The newest alerts appear first, even when Discord only played a sound. History stays on your device, up to 500 entries per account.
 
@@ -20,9 +20,9 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ## Installation
 
-### Windows with Vencord or Orion already installed
+### Windows with Vencord already installed
 
-1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
 2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
 3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
 
@@ -30,7 +30,9 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 The script reads Discord’s link to Vencord. It recognizes the standard AppData build, source checkouts linked with `pnpm inject` and locations set through `VENCORD_USER_DATA_DIR` or `DISCORD_USER_DATA_DIR`. If it reports `source / pnpm inject`, it leaves any unused AppData copy alone. Building Vencord again can remove the plugin. Run `INSTALL.cmd` again or integrate the plugin into your source build as described below.
 
-Before closing Discord the script checks the package, stages the change and verifies a backup. It edits only `dist\renderer.js` in the active build. It preserves Orion, `dist.orion-backup`, themes and settings. Backups are under the active Vencord folder in `dist.notificationInbox-backup` or, for source builds, `dist\notificationInbox-backup`.
+Before closing Discord the script checks the package, stages the change and verifies a backup. It edits only `dist\renderer.js` in the active build. It leaves other plugins’ backup folders, themes and settings alone. Backups are under the active Vencord folder in `dist.notificationInbox-backup` or, for source builds, `dist\notificationInbox-backup`.
+
+**Using other plugins?** The script checks that removing the NotificationInbox block from the proposed file leaves the same surrounding code as before. It works by comparing the entire Vencord renderer, regardless of plugin names. If another plugin changes how Vencord starts, the script may stop before closing Discord. Use the source instructions in that case. A successful check confirms that setup preserves the other code. Plugins that change the same Discord feature can still conflict at runtime.
 
 It supports recognized Discord Stable, PTB and Canary installations under `%LOCALAPPDATA%`. It reopens previously running clients. If all clients are closed and exactly one is compatible, it starts that one. If several are compatible, start the one you want first. Wait for any updates to finish before retrying. For unrecognized builds or systems with Windows Script Host disabled, use the source instructions.
 
@@ -67,7 +69,7 @@ Quit Discord completely, run `pnpm inject` from the same directory and select yo
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.5.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.5.0` to `notificationInbox`.
+1. Extract [NotificationInbox v1.5.1](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.5.1` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
@@ -123,7 +125,7 @@ A preview may survive deletion of the original message. Anyone with access to th
 
 ## Update or uninstall
 
-**Windows scripts.** Run the new release’s `INSTALL.cmd` to update. Run it again if an Orion or Vencord update replaces the file. An identical install leaves Discord running. Double-click `UNINSTALL.cmd` to remove only this plugin and restart Discord. History stays on your device. Use **Clear inbox** before uninstalling to delete it.
+**Windows scripts.** Run the new release’s `INSTALL.cmd` to update. Run it again if a Vencord update or another plugin replaces the renderer. An identical install leaves Discord running. Double-click `UNINSTALL.cmd` to remove only this plugin and restart Discord. History stays on your device. Use **Clear inbox** before uninstalling to delete it.
 
 If final verification fails, the script attempts to restore the previous file. If Discord stops opening, quit it completely including the tray icon. Copy `renderer.js` from the backup printed by the script into the `dist` directory of the same Vencord build. Use only the backup made just before the change, for the same Vencord version.
 

@@ -4,6 +4,12 @@
 
 ## English
 
+### 1.5.1
+
+- Windows setup now checks all surrounding Vencord code without looking for specific plugin names. It accepts larger additions and preserves the order of plugins installed later.
+- Setup stops if it detects an ambiguous startup sequence or an edited NotificationInbox block written by v1.5.1.
+- Bug and setup forms now separate the Vencord installation method from an optional list of additional plugins.
+
 ### 1.5.0
 
 - **Hide bell** removes the bell from the server list until a new notification arrives. Press **Alt + Shift + N** and select **Show bell** to restore it sooner.
@@ -38,7 +44,7 @@
 
 ### 1.2.0
 
-- Added `INSTALL.cmd` and `UNINSTALL.cmd` for compatible Windows Vencord installations, including Orion.
+- Added `INSTALL.cmd` and `UNINSTALL.cmd` for compatible Windows Vencord installations, including those with extra plugins.
 - Added per-change backups, package checks, automatic restart and recovery tests.
 
 ### 1.1.0
@@ -56,6 +62,12 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.5.1
+
+- Lo script Windows controlla tutto il codice di Vencord esterno al blocco di NotificationInbox, indipendentemente dai nomi dei plugin. Accetta aggiunte più grandi e mantiene l’ordine dei plugin installati in seguito.
+- Lo script si ferma se la sequenza di avvio è ambigua o se rileva modifiche al blocco di NotificationInbox creato dalla v1.5.1.
+- I moduli per bug e installazione separano il metodo di installazione di Vencord dall’elenco facoltativo dei plugin aggiuntivi.
 
 ### 1.5.0
 
@@ -91,7 +103,7 @@
 
 ### 1.2.0
 
-- Aggiunti `INSTALL.cmd` e `UNINSTALL.cmd` per installazioni Windows compatibili di Vencord, compreso Orion.
+- Aggiunti `INSTALL.cmd` e `UNINSTALL.cmd` per installazioni Windows compatibili di Vencord, anche con plugin aggiuntivi.
 - Aggiunti backup per ogni modifica, verifica del pacchetto, riavvio automatico e test di ripristino.
 
 ### 1.1.0

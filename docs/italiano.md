@@ -4,7 +4,7 @@
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Con NotificationInbox per Vencord puoi cercare nella cronologia locale, aprire il messaggio originale e sincronizzare lo stato di lettura. Disponibile in inglese e italiano. *Di [GhostYT23](https://github.com/GhostYT23)*
 
-**[Scarica v1.5.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
+**[Scarica v1.5.1 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
 
 **Premi Alt + Maiusc + N** o clicca la campanella sotto Home. Le notifiche più recenti sono in alto, anche se hai sentito solo il suono. La cronologia conserva fino a 500 avvisi per account sul dispositivo.
 
@@ -18,9 +18,9 @@ La lingua predefinita è l’inglese.
 
 ## Installazione
 
-### Windows con Vencord o Orion già installato
+### Windows con Vencord già installato
 
-1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
+1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
 2. **Termina le chiamate e salva il lavoro.** Fai doppio clic su **`INSTALL.cmd`**. Lo script forza la chiusura di Discord e lo riapre. Non servono PowerShell, Git, Node.js o privilegi di amministratore.
 3. Premi **Alt + Maiusc + N** in Discord. Se avevi disattivato il plugin, riattivalo nelle impostazioni di Vencord e riavvia Discord.
 
@@ -28,7 +28,9 @@ La lingua predefinita è l’inglese.
 
 Lo script legge il collegamento di Discord a Vencord. Riconosce la cartella standard in AppData, i sorgenti collegati con `pnpm inject` e i percorsi configurati con `VENCORD_USER_DATA_DIR` o `DISCORD_USER_DATA_DIR`. Se Discord usa una build compilata dai sorgenti, lascia intatta l’eventuale copia in AppData. La riga `source / pnpm inject` indica questa configurazione. Una ricompilazione può rimuovere il plugin. In tal caso esegui di nuovo `INSTALL.cmd` oppure integra il plugin nei sorgenti seguendo la guida sotto.
 
-Prima di chiudere Discord lo script verifica il pacchetto, prepara la modifica e controlla il backup. Modifica solo `dist\renderer.js` nella build in uso. Conserva Orion, `dist.orion-backup`, temi e impostazioni. Nella cartella di Vencord attiva, i backup sono in `dist.notificationInbox-backup` oppure, per i sorgenti, in `dist\notificationInbox-backup`.
+Prima di chiudere Discord lo script verifica il pacchetto, prepara la modifica e controlla il backup. Modifica solo `dist\renderer.js` nella build in uso. Lascia intatti i backup degli altri plugin, i temi e le impostazioni. Nella cartella di Vencord attiva, i backup sono in `dist.notificationInbox-backup` oppure, per i sorgenti, in `dist\notificationInbox-backup`.
+
+**Usi altri plugin?** Lo script confronta il codice di Vencord prima e dopo la modifica, escludendo solo il blocco di NotificationInbox. Il controllo vale per tutti i plugin, indipendentemente dal nome. Se un plugin cambia la sequenza di avvio di Vencord, lo script potrebbe fermarsi prima di chiudere Discord. In quel caso usa la guida per i sorgenti. Il controllo verifica che il resto del codice rimanga invariato. Due plugin che modificano la stessa funzione di Discord possono comunque entrare in conflitto durante l’uso.
 
 Sono supportate le installazioni riconosciute di Discord Stable, PTB e Canary in `%LOCALAPPDATA%`. Lo script riapre le versioni che erano in esecuzione. Se sono tutte chiuse e ne trova una sola compatibile, la avvia. Se ne trova diverse, apri prima quella che usi. Se un aggiornamento è in corso, attendi e riprova. Per una build non riconosciuta o se Windows Script Host è disabilitato, usa i sorgenti.
 
@@ -63,7 +65,7 @@ Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Sele
 
 #### Usare lo ZIP per compilare il plugin
 
-Lo [ZIP della release v1.5.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip) contiene la cartella `NotificationInbox-1.5.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+Lo [ZIP della release v1.5.1](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.1.zip) contiene la cartella `NotificationInbox-1.5.1`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
 
 #### Attivazione
 
@@ -117,7 +119,7 @@ Le anteprime possono restare visibili dopo la cancellazione del messaggio origin
 
 ## Aggiornamento e rimozione
 
-**Script Windows.** Esegui `INSTALL.cmd` della nuova release per aggiornare il plugin. Ripeti il passaggio se un aggiornamento di Orion o Vencord sostituisce il file. Se il plugin è già aggiornato, Discord resta aperto. Per rimuovere soltanto il plugin fai doppio clic su `UNINSTALL.cmd`. Anche questa operazione riavvia Discord. La cronologia resta sul PC. Usa **Svuota inbox** prima di rimuovere il plugin se vuoi cancellarla.
+**Script Windows.** Esegui `INSTALL.cmd` della nuova release per aggiornare il plugin. Ripeti il passaggio se un aggiornamento di Vencord o un altro plugin sostituisce il file. Se il plugin è già aggiornato, Discord resta aperto. Per rimuovere soltanto il plugin fai doppio clic su `UNINSTALL.cmd`. Anche questa operazione riavvia Discord. La cronologia resta sul PC. Usa **Svuota inbox** prima di rimuovere il plugin se vuoi cancellarla.
 
 Se la verifica finale fallisce, lo script tenta il ripristino automatico. Se Discord non si apre più, chiudilo anche dall’area di notifica e copia il file `renderer.js` dal backup indicato dallo script nella cartella `dist` della stessa build di Vencord. Usa solo la copia creata subito prima della modifica e relativa alla stessa versione di Vencord.
 

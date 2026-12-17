@@ -41,7 +41,7 @@ After editing sources, CSS or `windows/bridge.template.txt`, run `node windows/b
 
 The batch file runs `windows/setup.js` with Windows JScript. It looks for a unique insertion point before the plugin manager starts. Uninstall strips the marked block. Keep the setup helper compatible with classic JScript.
 
-Checks on published Vencord 1.15.22 and Orion v4.11.7 renderer files covered syntax after insertion, repeat installation and byte-for-byte restoration. On Windows, the test suite uses real Windows Script Host, ADO and MSXML to read a binary ASAR fixture and verify a staged UTF-8 file. GitHub Actions runs this check on Windows. The process tests simulate Discord. Closing and reopening Discord on Windows still needs a native test.
+We checked upgrades from v1.2.0 through v1.5.0 on three Vencord renderers, including a standard installation, one with the OrionQuests plugin and one built from source. Each restored file matched the original byte for byte. Additional tests cover multiple plugin registrations, large appended bundles and plugins added after NotificationInbox. The checksum on blocks written since v1.5.1 detects accidental edits inside the block. Legacy blocks have only structural checks. On Windows, the test suite uses real Windows Script Host, ADO and MSXML to read a binary ASAR fixture and verify a staged UTF-8 file. GitHub Actions runs this check on Windows. The process tests simulate Discord. Closing and reopening Discord on Windows still needs a native test.
 
 ### Manual smoke test
 
@@ -78,7 +78,7 @@ Use the [issue forms](https://github.com/GhostYT23/NotificationInbox/issues/new/
 
 [All labels](https://github.com/GhostYT23/NotificationInbox/labels) · [High priority](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22priority%3A+high%22) · [Waiting for details](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+info%22)
 
-Forms label the report type and Italian submissions. The issue workflow runs once on opening and adds matching area, build and Windows labels from the first two dropdowns. It never sets priority or closes reports. Correct labels manually after edits. Keep the dropdown wording and the [classifier](.github/scripts/triage.mjs) in sync.
+Forms label the report type and Italian submissions. The issue workflow runs once on opening and adds matching area, build and Windows labels from the first two dropdowns. The optional **Additional plugins** field accepts multiple names. A populated field adds the generic `additional plugins` label. It never sets priority or closes reports. Correct labels manually after edits. Keep the form wording and the [classifier](.github/scripts/triage.mjs) in sync.
 
 Choose one priority after checking impact and reproducibility.
 
