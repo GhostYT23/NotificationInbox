@@ -1,0 +1,29 @@
+name: Request a feature
+description: Suggest a change to the inbox or its controls.
+labels:
+  - enhancement
+  - needs triage
+body:
+  - type: markdown
+    attributes:
+      value: '[Search existing reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before
+        opening a new one. **This issue is public.** Remove tokens, names, IDs, personal paths and private messages
+        from text and screenshots. Do not post security vulnerabilities here.'
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe a situation where the current inbox falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it work?
+      description: Give a concrete example of the result you want.
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Current workaround

@@ -64,3 +64,11 @@ Discord can change event names, payloads and internal sound paths. When updating
 ## Reporting problems
 
 Include the operating system, Vencord revision, alert type, focus state, whether sound or a banner appeared, and a short reproduction. Redact personal content from screenshots and logs. For changes, add a focused regression test where possible and describe which manual checks you performed.
+
+Use the [issue forms](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) for new reports. See the [support guide](.github/SUPPORT.md) for examples.
+
+### Reviewing issues
+
+1. [Review new reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+triage%22). Link duplicates to the original issue and close the duplicate.
+2. Remove `needs triage` after the initial review. Use `needs info` for a specific follow-up question and remove it when answered. Add `confirmed` once a bug is verified.
+3. Link the fix to its issue. Mention the first release containing the fix and explain how to check it.

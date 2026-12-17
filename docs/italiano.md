@@ -1,6 +1,6 @@
 # NotificationInbox
 
-**[Scarica v1.2.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [MIT](../LICENSE)
+**[Scarica v1.2.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
 
@@ -116,7 +116,13 @@ Se compili dallo ZIP, sostituisci la cartella del plugin e ricompila. Per rimuov
 | La riga non trova il messaggio | Prova **#**. Il messaggio potrebbe essere stato eliminato oppure potresti aver perso l’accesso. |
 | Errore dell’archivio | Controlla lo spazio disponibile e i permessi di archiviazione del profilo. Le ultime voci potrebbero essere presenti soltanto in memoria. |
 
-Per segnalare un problema, indica versione di Vencord, sistema operativo, tipo di avviso e passaggi per riprodurlo. Oscura i contenuti privati. Consulta le [note tecniche](sviluppo.md) per i test e i limiti delle verifiche.
+## Assistenza e segnalazioni
+
+[Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima di aprirne una nuova. Se trovi lo stesso problema, aggiungi la tua versione ed eventuali nuovi passaggi nella discussione esistente.
+
+[Segnala un bug](https://github.com/GhostYT23/NotificationInbox/issues/new?template=01-bug-it.yml) · [Problemi di installazione](https://github.com/GhostYT23/NotificationInbox/issues/new?template=02-setup-it.yml) · [Proponi una funzione](https://github.com/GhostYT23/NotificationInbox/issues/new?template=03-feature-it.yml) · [Chiedi aiuto](https://github.com/GhostYT23/NotificationInbox/issues/new?template=04-help-it.yml)
+
+**Le segnalazioni sono pubbliche.** Oscura nomi utente, token, messaggi privati e percorsi personali nelle schermate e nei testi di errore. [Consigli per le segnalazioni](../.github/SUPPORT.md#italiano)
 
 ## Licenza
 

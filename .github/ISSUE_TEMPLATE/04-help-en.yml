@@ -1,0 +1,23 @@
+name: Ask a question
+description: Get help using the plugin or flag unclear instructions.
+labels:
+  - question
+  - needs triage
+body:
+  - type: markdown
+    attributes:
+      value: '[Search existing reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before
+        opening a new one. **This issue is public.** Remove tokens, names, IDs, personal paths and private messages
+        from text and screenshots. Do not post security vulnerabilities here.'
+  - type: textarea
+    id: question
+    attributes:
+      label: What do you need help with?
+      description: If a guide is unclear, link to the relevant section.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What have you tried?
+      description: Mention your system and plugin version if relevant.

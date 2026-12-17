@@ -1,0 +1,24 @@
+name: Chiedi aiuto
+description: Chiedi come usare il plugin o segnala istruzioni poco chiare.
+labels:
+  - question
+  - needs triage
+  - italiano
+body:
+  - type: markdown
+    attributes:
+      value: '[Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima
+        di aprirne una nuova. **Questa pagina è pubblica.** Oscura token, nomi, ID, percorsi personali e messaggi
+        privati anche nelle schermate. Non pubblicare dettagli di vulnerabilità.'
+  - type: textarea
+    id: question
+    attributes:
+      label: Su cosa ti serve aiuto?
+      description: Se un passaggio della guida è poco chiaro, indica la sezione.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Cosa hai già provato?
+      description: Indica sistema e versione del plugin se pertinenti.

@@ -1,0 +1,54 @@
+name: Segnala un bug
+description: Notifiche mancanti o doppie, navigazione, interfaccia o cronologia.
+labels:
+  - bug
+  - needs triage
+  - italiano
+body:
+  - type: markdown
+    attributes:
+      value: '[Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima
+        di aprirne una nuova. **Questa pagina è pubblica.** Oscura token, nomi, ID, percorsi personali e messaggi
+        privati anche nelle schermate. Non pubblicare dettagli di vulnerabilità.'
+  - type: dropdown
+    id: area
+    attributes:
+      label: Dove si verifica il problema?
+      options:
+        - Avvisi mancanti o doppi
+        - Destinazione sbagliata
+        - Campanella, contatore o grafica
+        - Cronologia o stato di lettura
+        - Impostazioni o traduzioni
+        - Altro
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Sistema e versioni
+      description: Indica sistema operativo, versione di Discord, release di NotificationInbox e versione di Vencord
+        o Orion se nota. Trovi la release nel nome della cartella dello ZIP.
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.2.2 · Orion v4.11.7
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Come si riproduce?
+      description: Elenca i passaggi in ordine. Per i problemi grafici indica tema, zoom e densità di visualizzazione.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Risultato previsto e risultato ottenuto
+      description: Spiega cosa ti aspettavi e cosa hai visto. Puoi allegare una schermata ritagliata e oscurata.
+    validations:
+      required: true
+  - type: textarea
+    id: alert
+    attributes:
+      label: Dettagli della notifica
+      description: Se manca un avviso, indica tipo di notifica, se Discord era in primo piano, impostazioni del
+        canale e se hai sentito un suono o visto un banner.

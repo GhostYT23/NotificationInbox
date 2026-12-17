@@ -1,6 +1,6 @@
 # NotificationInbox for Vencord
 
-**[Download v1.2.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [MIT](LICENSE)
+**[Download v1.2.2 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.2.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
 **Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
 
@@ -122,7 +122,13 @@ For source builds from a ZIP, replace the plugin folder, rebuild and restart. To
 | Message unavailable | Try **#**. The message may have been deleted or you may have lost access. |
 | Storage warning | Check free disk space and profile storage permissions. Recent entries may only be in memory. |
 
-If you report an issue, include your operating system, Vencord revision, alert type and steps to reproduce it. Redact private information. See [development and testing](CONTRIBUTING.md) for compatibility details.
+## Help and feedback
+
+[Search existing issues](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before opening a new one. If you find the same problem, add your version and any new steps to that thread.
+
+[Report a bug](https://github.com/GhostYT23/NotificationInbox/issues/new?template=01-bug-en.yml) · [Installation problems](https://github.com/GhostYT23/NotificationInbox/issues/new?template=02-setup-en.yml) · [Request a feature](https://github.com/GhostYT23/NotificationInbox/issues/new?template=03-feature-en.yml) · [Ask a question](https://github.com/GhostYT23/NotificationInbox/issues/new?template=04-help-en.yml)
+
+**Issues are public.** Remove usernames, tokens, private messages and personal paths from screenshots and error messages. [Reporting tips](.github/SUPPORT.md)
 
 ## License
 

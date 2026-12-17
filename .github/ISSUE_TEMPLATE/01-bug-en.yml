@@ -1,0 +1,53 @@
+name: Report a bug
+description: Missing or duplicate notifications, navigation, appearance or history.
+labels:
+  - bug
+  - needs triage
+body:
+  - type: markdown
+    attributes:
+      value: '[Search existing reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before
+        opening a new one. **This issue is public.** Remove tokens, names, IDs, personal paths and private messages
+        from text and screenshots. Do not post security vulnerabilities here.'
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Missing or duplicate alerts
+        - Wrong destination
+        - Bell, badge or layout
+        - History or read status
+        - Settings or translations
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: System and versions
+      description: Include your OS, Discord channel, NotificationInbox release and Vencord or Orion version if known.
+        The ZIP folder name includes the release.
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.2.2 · Orion v4.11.7
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: List the steps in order. For visual issues include your theme, zoom and display density.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual result
+      description: Describe what you expected and what you saw. A cropped, redacted screenshot can help.
+    validations:
+      required: true
+  - type: textarea
+    id: alert
+    attributes:
+      label: Notification details
+      description: For a missed ping, mention the alert type, whether Discord was focused, the channel notification
+        settings and whether you heard a sound or saw a banner.

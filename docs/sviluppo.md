@@ -64,3 +64,11 @@ Discord può cambiare nomi degli eventi, dati e gestione dei suoni. Quando aggio
 ## Segnalazioni
 
 Indica sistema operativo, versione di Vencord, tipo di avviso, stato della finestra, presenza del suono o del banner e passaggi per riprodurre il problema. Oscura i contenuti personali nelle immagini e nei log. Se modifichi il codice, aggiungi un test mirato quando possibile e descrivi le prove manuali effettuate.
+
+Per aprire una segnalazione usa i [moduli GitHub](https://github.com/GhostYT23/NotificationInbox/issues/new/choose). Trovi esempi nella [guida all’assistenza](../.github/SUPPORT.md#italiano).
+
+### Gestione delle segnalazioni
+
+1. [Controlla le nuove segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+triage%22). Collega i duplicati alla segnalazione originale e chiudili.
+2. Dopo il primo controllo rimuovi `needs triage`. Se manca un dettaglio, chiedilo e applica `needs info` fino alla risposta. Aggiungi `confirmed` quando hai verificato il bug.
+3. Collega la correzione alla segnalazione. Indica la prima release che la contiene e come verificarla.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting · English
+    url: https://github.com/GhostYT23/NotificationInbox#troubleshooting
+    about: Check common fixes for missing notifications, the bell and Windows setup.
+  - name: Risoluzione dei problemi · Italiano
+    url: https://github.com/GhostYT23/NotificationInbox/blob/main/docs/italiano.md#risoluzione-dei-problemi
+    about: Controlla le soluzioni per notifiche mancanti, campanella e installazione su Windows.

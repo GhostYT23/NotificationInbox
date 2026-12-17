@@ -1,0 +1,48 @@
+name: Installation or update problem
+description: Windows scripts, Orion, removal or a build from source.
+labels:
+  - bug
+  - installation
+  - needs triage
+body:
+  - type: markdown
+    attributes:
+      value: '[Search existing reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before
+        opening a new one. **This issue is public.** Remove tokens, names, IDs, personal paths and private messages
+        from text and screenshots. Do not post security vulnerabilities here.'
+  - type: dropdown
+    id: method
+    attributes:
+      label: Operation
+      options:
+        - INSTALL.cmd (first install)
+        - INSTALL.cmd (update)
+        - UNINSTALL.cmd
+        - Source build
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: System and versions
+      description: Include your OS, Discord channel, NotificationInbox release and Vencord or Orion version if known.
+        The ZIP folder name includes the release.
+      placeholder: Windows 11 · Discord Stable · NotificationInbox v1.2.2 · Orion v4.11.7
+    validations:
+      required: true
+  - type: textarea
+    id: failure
+    attributes:
+      label: Where did it stop?
+      description: Include the last step number or command, what you tried and whether Discord reopened. Mention
+        any recent updates.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Exact error message
+      description: Paste only the relevant lines. Replace your user folder with %USERPROFILE%. Leave blank if no
+        error appeared.
+      render: text
