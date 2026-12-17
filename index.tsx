@@ -12,6 +12,7 @@ import { closeModal, Modal, NavigationRouter, openModal, React, UserStore, useSt
 import { capture, captureRestricted, currentStrings, settings } from "./capture";
 import { activate, clearHistory, Entry, markRead, useHistory } from "./history";
 import { localize, strings } from "./i18n";
+import { mediaSummary } from "./media";
 
 const modalKey = "vc-notification-inbox";
 const timestampOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" } as const;
@@ -52,13 +53,17 @@ const Inbox = ErrorBoundary.wrap((props: RenderModalProps) => {
     const stamp = React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
     const history = useHistory();
     const { loading, error, account } = history;
-    const items = React.useMemo(() => history.items.map(e => localize(e, t.labels)), [history.items, t]);
+    const items = React.useMemo(() => history.items.map(e => ({
+        ...localize(e, t.labels),
+        nsfw: e.nsfw || e.titleKey === "restricted",
+        mediaText: mediaSummary(e.media, t.labels)
+    })), [history.items, t]);
     const [query, setQuery] = useState("");
     const [unread, setUnread] = useState(false);
     const [confirm, setConfirm] = useState(false);
     const [failed, setFailed] = useState(false);
     const needle = query.trim().toLowerCase();
-    const filtered = items.filter(e => (!unread || !e.read) && (!needle || [e.title, e.source, e.preview].some(s => s.toLowerCase().includes(needle))));
+    const filtered = items.filter(e => (!unread || !e.read) && (!needle || [e.title, e.source, e.preview, e.mediaText, e.nsfw ? "NSFW" : ""].some(s => s.toLowerCase().includes(needle))));
     const count = items.filter(e => !e.read).length;
 
     function go(entry: Entry, channelOnly = false) {
@@ -95,10 +100,20 @@ const Inbox = ErrorBoundary.wrap((props: RenderModalProps) => {
                         <div key={e.key} className="vc-ni-row" data-new={!e.read}>
                             <button type="button" className="vc-ni-entry" onClick={() => go(e)}>
                                 <span className="vc-ni-line">
-                                    <strong dir="auto">{e.title}</strong>
+                                    <span className="vc-ni-heading">
+                                        {e.nsfw && <span className="vc-ni-nsfw">NSFW</span>}
+                                        <strong dir="auto">{e.title}</strong>
+                                    </span>
                                     <time title={new Date(e.time).toLocaleString(t.locale)}>{stamp.format(e.time)}</time>
                                 </span>
                                 <span className="vc-ni-source" dir="auto">{e.source}</span>
+                                {e.titleKey === "restricted" && <span className="vc-ni-open">{t.openRestricted}</span>}
+                                {e.mediaText && <span className="vc-ni-media">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                        <path d="M21 11.5 12 20.5a6.36 6.36 0 0 1-9-9l9-9a4.24 4.24 0 0 1 6 6l-9 9a2.12 2.12 0 0 1-3-3l8-8" />
+                                    </svg>
+                                    {e.mediaText}
+                                </span>}
                                 {e.preview && <span className="vc-ni-preview" dir="auto">{e.preview}</span>}
                             </button>
                             {e.messageId && <button type="button" className="vc-ni-channel" title={t.openChat} aria-label={`${t.openChat} · ${e.source}`} onClick={() => go(e, true)}>#</button>}
@@ -112,6 +127,7 @@ const Inbox = ErrorBoundary.wrap((props: RenderModalProps) => {
                         <button type="button" className="vc-ni-danger" onClick={() => { clearHistory(); setConfirm(false); }}>{t.deleteAll}</button>
                     </> : <>
                         <button type="button" disabled={!count || loading} onClick={() => markRead()}>{t.markRead}</button>
+                        <span className="vc-ni-credit">{t.credit}</span>
                         <button type="button" disabled={!items.length || loading} onClick={() => setConfirm(true)}>{t.clear}</button>
                     </>}
                 </div>

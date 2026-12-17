@@ -201,3 +201,46 @@
 .vc-ni .vc-ni-danger {
     color: var(--text-danger, #ff8185);
 }
+
+.vc-ni-heading,
+.vc-ni-media {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.vc-ni-nsfw {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border-radius: 5px;
+    color: var(--text-danger, #ff949a);
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.vc-ni-open,
+.vc-ni-media {
+    margin-top: 3px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.vc-ni-open {
+    color: var(--ni-ink);
+}
+
+.vc-ni-entry:hover .vc-ni-open {
+    text-decoration: underline;
+}
+
+.vc-ni-media svg {
+    flex-shrink: 0;
+}
+
+.vc-ni-credit {
+    font-size: 12px;
+    color: var(--ni-faint);
+}

@@ -9,12 +9,13 @@ const aliases = new Set(["@webpack", "@webpack/common", "@api/DataStore", "@api/
 const hooks = registerHooks({
     resolve(name, context, next) {
         if (aliases.has(name)) return next(new URL("./fixtures.mjs", import.meta.url).href, context);
-        return next(["./history", "./i18n"].includes(name) ? name + ".ts" : name, context);
+        return next(["./history", "./i18n", "./media"].includes(name) ? name + ".ts" : name, context);
     }
 });
 const { capture, captureRestricted, settings } = await import("../capture.ts");
 const { activate, clearHistory, markRead, useHistory } = await import("../history.ts");
 const { strings, localize } = await import("../i18n.ts");
+const { mediaSummary } = await import("../media.ts");
 hooks.deregister();
 
 const defaultLanguage = settings.store.language;
@@ -246,4 +247,73 @@ test("after Continue only normal notification events are saved, without replay",
     capture(message(1, "13"));
     capture(message(2, "13"));
     assert.deepEqual(useHistory().items.map(e => e.preview), ["Ciao", ""]);
+});
+
+test("mixed attachments retain captions and counts, never filenames or download URLs", async () => {
+    const event = message(32, "11", "Our trip");
+    event.body = "Sent a file: secret.png";
+    event.message.attachments = [
+        { content_type: "image/png", filename: "secret.png", url: "https://example.test/secret" },
+        { filename: "image.HEIC" }, { contentType: "video/webm" }, { filename: "map.PDF" }
+    ];
+    capture(event);
+    await activate("");
+    await activate(session.id);
+    const [item] = useHistory().items;
+    assert.equal(item.preview, "Our trip");
+    assert.equal(mediaSummary(item.media, strings("en").labels), "Photo ×2 · Video · PDF");
+    assert.equal(mediaSummary(item.media, strings("it").labels), "Foto ×2 · Video · PDF");
+    assert.doesNotMatch(JSON.stringify(item), /secret|example\.test|HEIC|map\.PDF/);
+});
+
+test("recognize uploaded GIFs, audio, archives, documents and voice notes", () => {
+    const event = message(1, "10", "");
+    event.message.attachments = [
+        { content_type: "IMAGE/GIF; version=89a" }, { filename: "cat.GIF", content_type: "application/octet-stream" },
+        { contentType: "audio/mp4" }, { filename: "archive.7z" }, { filename: "letter.docx" },
+        { filename: "clip.mkv" }, { filename: "unknown.bin" }, { waveform: "data", filename: "voice.ogg" }
+    ];
+    capture(event);
+    assert.deepEqual(useHistory().items[0].media, ["gif", "gif", "audio", "archive", "document", "video", "attachment", "voice"]);
+    capture({ message: { ...message(2).message, flags: 8192, attachments: [{ filename: "clip.ogg" }] }, type: "MESSAGE_CREATE" });
+    assert.deepEqual(useHistory().items[0].media, ["voice"]);
+});
+
+test("recognize GIF links and gifv embeds without storing a standalone link", () => {
+    for (const [index, url] of ["https://tenor.com/view/funny-123", "https://giphy.com/gifs/test",
+        "https://example.test/anim.GIF?size=120", "https://media.tenor.com/abc/clip.mp4"].entries()) {
+        capture(message(index, "11", url));
+        assert.deepEqual(useHistory().items[0].media, ["gif"]);
+        assert.equal(useHistory().items[0].preview, "");
+    }
+    const event = message(5, "11", "https://example.test/animated");
+    event.message.embeds = [{ type: "gifv" }];
+    capture(event);
+    assert.deepEqual(useHistory().items[0].media, ["gif"]);
+    assert.equal(useHistory().items[0].preview, "");
+    capture(message(6, "11", "https://tenor.com.example.test/view/abc"));
+    assert.equal(useHistory().items[0].media, undefined);
+});
+
+test("hidden previews and pending NSFW confirmation do not inspect attachments", () => {
+    const restricted = gated(23);
+    let reads = 0;
+    Object.defineProperty(restricted.message, "attachments", { get() { reads++; return [{ filename: "x.gif" }]; } });
+    capture(restricted);
+    const [item] = useHistory().items;
+    assert.equal(item.nsfw, true);
+    assert.equal(item.media, undefined);
+    assert.equal(item.preview, "");
+    session.gate.agreed = true;
+    settings.store.previews = false;
+    restricted.message.id = "24";
+    capture(restricted);
+    assert.equal(reads, 0);
+    assert.equal(useHistory().items[0].nsfw, true);
+    assert.equal(useHistory().items[0].media, undefined);
+    settings.store.previews = true;
+    restricted.message.id = "25";
+    capture(restricted);
+    assert.equal(useHistory().items[0].nsfw, true);
+    assert.deepEqual(useHistory().items[0].media, ["gif"]);
 });

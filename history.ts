@@ -5,6 +5,7 @@ import * as DataStore from "@api/DataStore";
 import { React } from "@webpack/common";
 
 import type { Label } from "./i18n";
+import type { MediaKind } from "./media";
 
 export interface Entry {
     key: string;
@@ -16,6 +17,8 @@ export interface Entry {
     source: string;
     title: string;
     preview: string;
+    nsfw?: boolean;
+    media?: MediaKind[];
     titleKey?: Label;
     previewKey?: Label;
     sourceKey?: Label;

@@ -5,10 +5,11 @@ import { definePluginSettings } from "@api/Settings";
 import { OptionType } from "@utils/types";
 import type { Channel } from "@vencord/discord-types";
 import { findStoreLazy } from "@webpack";
-import { ChannelStore, GuildMemberStore, GuildStore, PermissionStore, PermissionsBits, RelationshipStore, SelfPresenceStore, UserGuildSettingsStore, UserStore } from "@webpack/common";
+import { ChannelStore, GuildMemberStore, GuildStore, PermissionsBits, PermissionStore, RelationshipStore, SelfPresenceStore, UserGuildSettingsStore, UserStore } from "@webpack/common";
 
 import { activate, add } from "./history";
 import { type Label, strings } from "./i18n";
+import { describeMedia, type MediaKind, type MediaMessage } from "./media";
 
 export function currentStrings(): ReturnType<typeof strings> {
     return strings(settings.pluginName ? settings.store.language : "en");
@@ -38,18 +39,14 @@ export const settings = definePluginSettings({
     }
 });
 
-interface Message {
+interface Message extends MediaMessage {
     id: string;
     channel_id: string;
     guild_id?: string;
     author?: { id: string; username?: string; global_name?: string; };
-    flags?: number;
     mentions?: { id: string; }[];
     mention_everyone?: boolean;
     mention_roles?: string[];
-    content?: string;
-    attachments?: unknown[];
-    sticker_items?: unknown[];
 }
 
 interface Notice {
@@ -93,13 +90,16 @@ const Agreement = findStoreLazy("GuildNSFWAgreeStore") as { didAgree(guildId: st
 const Family = findStoreLazy("FamilyCenterStore") as { isCurrentUserInRestrictedHours(): boolean; };
 const RequiredAction = findStoreLazy("UserRequiredActionStore") as { hasAction(): boolean; };
 
-function waitingForConfirmation(channel: Channel) {
+function restrictedChannel(channel: Channel) {
     const guildId = channel.guild_id;
     if (!guildId) return false;
     const level = GuildStore.getGuild(guildId)?.nsfwLevel;
-    const restricted = channel.isNSFW?.() || channel.nsfw || level === 1 || level === 3 ||
-        (channel.isThread?.() && ChannelStore.getChannel(channel.parent_id)?.isNSFW());
-    return !!restricted && (UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(guildId));
+    return !!(channel.isNSFW?.() || channel.nsfw || level === 1 || level === 3 ||
+        (channel.isThread?.() && ChannelStore.getChannel(channel.parent_id)?.isNSFW()));
+}
+
+function waitingForConfirmation(channel: Channel) {
+    return restrictedChannel(channel) && (UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(channel.guild_id));
 }
 
 function mentionsAccount(message: Message, guildId: string, account: string) {
@@ -114,7 +114,7 @@ function mentionsAccount(message: Message, guildId: string, account: string) {
 // Only read routing and notification metadata from live events already delivered.
 export function captureRestricted(event: Notice) {
     try {
-        const message = event.message;
+        const { message } = event;
         if (!message || event.optimistic || !settings.store.restrictedNotices) return;
         const channel = ChannelStore.getChannel(message.channel_id);
         if (!channel?.guild_id || !waitingForConfirmation(channel)) return;
@@ -138,7 +138,7 @@ export function captureRestricted(event: Notice) {
         add({
             key: "message:" + messageId, time: Date.now(), read: false,
             guildId, channelId, messageId, source: clean(guild.name + " › #" + (channel.name || channelId)),
-            titleKey: "restricted", title: currentStrings().labels.restricted, preview: ""
+            nsfw: true, titleKey: "restricted", title: currentStrings().labels.restricted, preview: ""
         });
     } catch {
         // Missing stores or uncertain permissions must never produce an entry.
@@ -156,6 +156,7 @@ export function capture(event: Notice) {
         let title: string | undefined;
         let titleKey: Label | undefined;
         let previewKey: Label | undefined;
+        let media: MediaKind[] | undefined;
         let preview = event.body;
         let key: string | undefined;
         let friends = false;
@@ -168,8 +169,20 @@ export function capture(event: Notice) {
                 key = "message:" + message.id;
                 title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
                 if (!title) titleKey = "message";
-                preview = preview || message.content;
-                if (!preview) previewKey = message.attachments?.length ? "attachment" : message.sticker_items?.length ? "sticker" : undefined;
+                if (settings.store.previews) {
+                    const { kinds, caption } = describeMedia(message);
+                    // Prefer the sender's caption over Discord's generic attachment text.
+                    if (kinds.length) {
+                        preview = caption;
+                        if (!caption && kinds.length === 1 && (kinds[0] === "attachment" || kinds[0] === "sticker")) {
+                            previewKey = kinds[0];
+                        } else {
+                            media = kinds;
+                        }
+                    } else {
+                        preview = preview || caption;
+                    }
+                }
                 break;
             }
             case "CALL_CREATE":
@@ -256,6 +269,7 @@ export function capture(event: Notice) {
             key: key ?? crypto.randomUUID(),
             time: Date.now(), read: false,
             guildId: guildId ?? "@me", channelId, messageId: snowflake(messageId),
+            nsfw: channel && restrictedChannel(channel) ? true : undefined, media,
             titleKey, sourceKey, previewKey: previews ? previewKey : undefined,
             source: sourceKey ? labels[sourceKey] : clean(source),
             title: titleKey ? labels[titleKey] : clean(title),

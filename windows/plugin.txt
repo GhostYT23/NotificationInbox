@@ -162,6 +162,8 @@ var en = {
   noResults: "No matching notifications.",
   caughtUp: "You\u2019re all caught up.",
   openChat: "Open chat only",
+  openRestricted: "Click here to open the message. Select Continue if prompted.",
+  credit: "By GhostYT23",
   confirm: "Delete all local notifications for this account?",
   cancel: "Cancel",
   deleteAll: "Delete all",
@@ -170,6 +172,14 @@ var en = {
   labels: {
     restricted: "Age-restricted channel",
     message: "Message",
+    gif: "GIF",
+    photo: "Photo",
+    video: "Video",
+    audio: "Audio",
+    voice: "Voice message",
+    pdf: "PDF",
+    document: "Document",
+    archive: "Archive",
     attachment: "Attachment",
     sticker: "Sticker",
     call: "Incoming call",
@@ -208,6 +218,8 @@ var it = {
   noResults: "Nessun risultato.",
   caughtUp: "Hai letto tutto.",
   openChat: "Apri solo la chat",
+  openRestricted: "Clicca qui per aprire il messaggio. Se richiesto, premi Continua.",
+  credit: "Di GhostYT23",
   confirm: "Eliminare tutte le notifiche locali di questo account?",
   cancel: "Annulla",
   deleteAll: "Elimina tutto",
@@ -216,6 +228,14 @@ var it = {
   labels: {
     restricted: "Canale con limiti di et\xE0",
     message: "Messaggio",
+    gif: "GIF",
+    photo: "Foto",
+    video: "Video",
+    audio: "Audio",
+    voice: "Messaggio vocale",
+    pdf: "PDF",
+    document: "Documento",
+    archive: "Archivio",
     attachment: "Allegato",
     sticker: "Adesivo",
     call: "Chiamata in arrivo",
@@ -242,6 +262,48 @@ function localize(entry, labels) {
     preview: entry.previewKey ? labels[entry.previewKey] : entry.preview,
     source: entry.sourceKey ? labels[entry.sourceKey] : entry.source
   };
+}
+
+// media.ts
+function classify(file, voice) {
+  const mime = (file?.content_type || file?.contentType || "").split(";")[0].trim().toLowerCase();
+  const ext = file?.filename?.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
+  if (voice || file?.waveform) return "voice";
+  if (mime === "image/gif") return "gif";
+  if (mime.startsWith("image/")) return "photo";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime === "application/pdf") return "pdf";
+  if (/^application\/(?:zip|gzip|x-(?:7z-compressed|rar-compressed|tar|gzip)|vnd\.rar)$/.test(mime)) return "archive";
+  if (mime.startsWith("text/") || /^application\/(?:msword|vnd\.(?:ms-|openxmlformats-|oasis\.))/.test(mime)) return "document";
+  if (mime && mime !== "application/octet-stream") return "attachment";
+  if (ext === "gif") return "gif";
+  if (/^(?:jpe?g|jfif|png|webp|heic|heif|avif|bmp|tiff?|svg)$/.test(ext)) return "photo";
+  if (/^(?:mp4|mov|webm|mkv|avi|m4v|mpg|mpeg)$/.test(ext)) return "video";
+  if (/^(?:mp3|wav|flac|ogg|opus|m4a|aac)$/.test(ext)) return "audio";
+  if (ext === "pdf") return "pdf";
+  if (/^(?:zip|7z|rar|tar|gz|bz2|xz)$/.test(ext)) return "archive";
+  if (/^(?:docx?|pptx?|xlsx?|od[tsp]|txt|csv|rtf|md)$/.test(ext)) return "document";
+  return "attachment";
+}
+function describeMedia(message) {
+  const kinds = (message.attachments ?? []).map((file) => classify(file, !!((message.flags ?? 0) & 1 << 13)));
+  const stickers = message.sticker_items ?? message.stickerItems;
+  if (stickers?.length) kinds.push(...stickers.map(() => "sticker"));
+  const content = message.content?.trim() ?? "";
+  const singleLink = /^https?:\/\/[^\s]+$/i.test(content);
+  const gifLink = singleLink && (/^https?:\/\/(?:(?:www\.)?tenor\.com\/(?:[a-z-]+\/)?view\/|(?:www\.)?giphy\.com\/gifs\/|media\d*\.(?:tenor|giphy)\.com\/)/i.test(content) || /\.gif(?:[?#].*)?$/i.test(content));
+  if (gifLink || message.embeds?.some((embed) => embed.type === "gifv")) {
+    if (!kinds.includes("gif")) kinds.push("gif");
+    if (singleLink) return { kinds, caption: "" };
+  }
+  return { kinds, caption: content };
+}
+function mediaSummary(kinds, labels) {
+  if (!kinds?.length) return "";
+  const counts = /* @__PURE__ */ new Map();
+  for (const kind of kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return Array.from(counts, ([kind, count]) => labels[kind] + (count > 1 ? " \xD7" + count : "")).join(" \xB7 ");
 }
 
 // capture.ts
@@ -296,12 +358,14 @@ function userName(id) {
 var Agreement = (0, import_webpack.findStoreLazy)("GuildNSFWAgreeStore");
 var Family = (0, import_webpack.findStoreLazy)("FamilyCenterStore");
 var RequiredAction = (0, import_webpack.findStoreLazy)("UserRequiredActionStore");
-function waitingForConfirmation(channel) {
+function restrictedChannel(channel) {
   const guildId = channel.guild_id;
   if (!guildId) return false;
   const level = import_common2.GuildStore.getGuild(guildId)?.nsfwLevel;
-  const restricted = channel.isNSFW?.() || channel.nsfw || level === 1 || level === 3 || channel.isThread?.() && import_common2.ChannelStore.getChannel(channel.parent_id)?.isNSFW();
-  return !!restricted && (import_common2.UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(guildId));
+  return !!(channel.isNSFW?.() || channel.nsfw || level === 1 || level === 3 || channel.isThread?.() && import_common2.ChannelStore.getChannel(channel.parent_id)?.isNSFW());
+}
+function waitingForConfirmation(channel) {
+  return restrictedChannel(channel) && (import_common2.UserStore.getCurrentUser()?.nsfwAllowed !== true || !Agreement.didAgree(channel.guild_id));
 }
 function mentionsAccount(message, guildId, account) {
   if (message.mentions?.some((user) => user.id === account)) return true;
@@ -312,7 +376,7 @@ function mentionsAccount(message, guildId, account) {
 }
 function captureRestricted(event) {
   try {
-    const message = event.message;
+    const { message } = event;
     if (!message || event.optimistic || !settings.store.restrictedNotices) return;
     const channel = import_common2.ChannelStore.getChannel(message.channel_id);
     if (!channel?.guild_id || !waitingForConfirmation(channel)) return;
@@ -338,6 +402,7 @@ function captureRestricted(event) {
       channelId,
       messageId,
       source: clean(guild.name + " \u203A #" + (channel.name || channelId)),
+      nsfw: true,
       titleKey: "restricted",
       title: currentStrings().labels.restricted,
       preview: ""
@@ -356,6 +421,7 @@ function capture(event) {
     let title;
     let titleKey;
     let previewKey;
+    let media;
     let preview = event.body;
     let key;
     let friends = false;
@@ -368,8 +434,19 @@ function capture(event) {
         key = "message:" + message.id;
         title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
         if (!title) titleKey = "message";
-        preview = preview || message.content;
-        if (!preview) previewKey = message.attachments?.length ? "attachment" : message.sticker_items?.length ? "sticker" : void 0;
+        if (settings.store.previews) {
+          const { kinds, caption } = describeMedia(message);
+          if (kinds.length) {
+            preview = caption;
+            if (!caption && kinds.length === 1 && (kinds[0] === "attachment" || kinds[0] === "sticker")) {
+              previewKey = kinds[0];
+            } else {
+              media = kinds;
+            }
+          } else {
+            preview = preview || caption;
+          }
+        }
         break;
       }
       case "CALL_CREATE":
@@ -452,6 +529,8 @@ function capture(event) {
       guildId: guildId ?? "@me",
       channelId,
       messageId: snowflake(messageId),
+      nsfw: channel && restrictedChannel(channel) ? true : void 0,
+      media,
       titleKey,
       sourceKey,
       previewKey: previews ? previewKey : void 0,
@@ -490,13 +569,17 @@ var Inbox = import_ErrorBoundary.default.wrap((props) => {
   const stamp = import_common3.React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
   const history = useHistory();
   const { loading, error, account } = history;
-  const items = import_common3.React.useMemo(() => history.items.map((e) => localize(e, t.labels)), [history.items, t]);
+  const items = import_common3.React.useMemo(() => history.items.map((e) => ({
+    ...localize(e, t.labels),
+    nsfw: e.nsfw || e.titleKey === "restricted",
+    mediaText: mediaSummary(e.media, t.labels)
+  })), [history.items, t]);
   const [query, setQuery] = (0, import_common3.useState)("");
   const [unread, setUnread] = (0, import_common3.useState)(false);
   const [confirm, setConfirm] = (0, import_common3.useState)(false);
   const [failed, setFailed] = (0, import_common3.useState)(false);
   const needle = query.trim().toLowerCase();
-  const filtered = items.filter((e) => (!unread || !e.read) && (!needle || [e.title, e.source, e.preview].some((s) => s.toLowerCase().includes(needle))));
+  const filtered = items.filter((e) => (!unread || !e.read) && (!needle || [e.title, e.source, e.preview, e.mediaText, e.nsfw ? "NSFW" : ""].some((s) => s.toLowerCase().includes(needle))));
   const count = items.filter((e) => !e.read).length;
   function go(entry, channelOnly = false) {
     if (account !== import_common3.UserStore.getCurrentUser()?.id) return;
@@ -514,10 +597,10 @@ var Inbox = import_ErrorBoundary.default.wrap((props) => {
       setFailed(true);
     }
   }
-  return /* @__PURE__ */ vc.Webpack.Common.React.createElement(import_common3.Modal, { ...props, size: "lg", title: t.inbox, subtitle: `${count} ${t.unread} \xB7 ${t.order}` }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni", lang: t.locale }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("input", { type: "search", "aria-label": t.search, placeholder: t.placeholder, value: query, onChange: (e) => setQuery(e.target.value) }), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", "aria-pressed": unread, onClick: () => setUnread(!unread) }, t.unreadOnly)), error && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.storageError), failed && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.navigationError), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-list" }, !filtered.length && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-empty" }, loading ? t.loading : !items.length ? t.empty : needle ? t.noResults : t.caughtUp), filtered.map((e) => /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { key: e.key, className: "vc-ni-row", "data-new": !e.read }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-entry", onClick: () => go(e) }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-line" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("strong", { dir: "auto" }, e.title), /* @__PURE__ */ vc.Webpack.Common.React.createElement("time", { title: new Date(e.time).toLocaleString(t.locale) }, stamp.format(e.time))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-source", dir: "auto" }, e.source), e.preview && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-preview", dir: "auto" }, e.preview)), e.messageId && /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-channel", title: t.openChat, "aria-label": `${t.openChat} \xB7 ${e.source}`, onClick: () => go(e, true) }, "#")))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools vc-ni-footer" }, confirm ? /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, t.confirm), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", onClick: () => setConfirm(false) }, t.cancel), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-danger", onClick: () => {
+  return /* @__PURE__ */ vc.Webpack.Common.React.createElement(import_common3.Modal, { ...props, size: "lg", title: t.inbox, subtitle: `${count} ${t.unread} \xB7 ${t.order}` }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni", lang: t.locale }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("input", { type: "search", "aria-label": t.search, placeholder: t.placeholder, value: query, onChange: (e) => setQuery(e.target.value) }), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", "aria-pressed": unread, onClick: () => setUnread(!unread) }, t.unreadOnly)), error && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.storageError), failed && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.navigationError), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-list" }, !filtered.length && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-empty" }, loading ? t.loading : !items.length ? t.empty : needle ? t.noResults : t.caughtUp), filtered.map((e) => /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { key: e.key, className: "vc-ni-row", "data-new": !e.read }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-entry", onClick: () => go(e) }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-line" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-heading" }, e.nsfw && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-nsfw" }, "NSFW"), /* @__PURE__ */ vc.Webpack.Common.React.createElement("strong", { dir: "auto" }, e.title)), /* @__PURE__ */ vc.Webpack.Common.React.createElement("time", { title: new Date(e.time).toLocaleString(t.locale) }, stamp.format(e.time))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-source", dir: "auto" }, e.source), e.titleKey === "restricted" && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-open" }, t.openRestricted), e.mediaText && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-media" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M21 11.5 12 20.5a6.36 6.36 0 0 1-9-9l9-9a4.24 4.24 0 0 1 6 6l-9 9a2.12 2.12 0 0 1-3-3l8-8" })), e.mediaText), e.preview && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-preview", dir: "auto" }, e.preview)), e.messageId && /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-channel", title: t.openChat, "aria-label": `${t.openChat} \xB7 ${e.source}`, onClick: () => go(e, true) }, "#")))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools vc-ni-footer" }, confirm ? /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, t.confirm), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", onClick: () => setConfirm(false) }, t.cancel), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-danger", onClick: () => {
     clearHistory();
     setConfirm(false);
-  } }, t.deleteAll)) : /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !count || loading, onClick: () => markRead() }, t.markRead), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !items.length || loading, onClick: () => setConfirm(true) }, t.clear)))));
+  } }, t.deleteAll)) : /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !count || loading, onClick: () => markRead() }, t.markRead), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-credit" }, t.credit), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !items.length || loading, onClick: () => setConfirm(true) }, t.clear)))));
 }, { noop: false });
 function syncAccount() {
   void activate(import_common3.UserStore.getCurrentUser()?.id ?? "");
@@ -575,7 +658,7 @@ var index_default = (0, import_types2.default)({
         plugin.enabledByDefault = true;
         plugin.managedStyle = "notificationInbox.local.css";
         vc.Api.Styles.styleMap.set(plugin.managedStyle, {
-            name: plugin.managedStyle, source: "/* style.css */\n.vc-ni-anchor {\n  display: flex;\n  justify-content: center;\n  width: var(--custom-guild-list-width, 100%);\n  margin: 0;\n}\n.vc-ni-bell,\n.vc-ni button {\n  cursor: pointer;\n  font: inherit;\n  color: inherit;\n  background: transparent;\n  border: 0;\n}\n.vc-ni-bell {\n  display: grid;\n  place-items: center;\n  position: relative;\n  box-sizing: border-box;\n  padding: 0;\n  width: var(--guildbar-avatar-size, 40px);\n  height: var(--guildbar-avatar-size, 40px);\n  border-radius: 13px;\n  color: var(--interactive-icon-default, #b5bac1);\n  background: var(--background-surface-high, #303138);\n}\n.vc-ni-bell:hover,\n.vc-ni-tools button[aria-pressed=true] {\n  background: var(--brand-500, #5865f2);\n  color: white;\n}\n.vc-ni-bell span {\n  position: absolute;\n  bottom: -3px;\n  right: -4px;\n  border-radius: 12px;\n  min-width: 12px;\n  padding: 1px 4px;\n  border: 2px solid var(--background-base-lowest, #17181b);\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 16px;\n  background: var(--status-danger, #da373c);\n  color: white;\n}\n.vc-ni {\n  --ni-ink: var(--text-default, var(--text-normal, #eee));\n  --ni-faint: var(--text-muted, #aaa);\n  --ni-line: color-mix(in srgb, var(--ni-ink) 11%, transparent);\n  --ni-fill: color-mix(in srgb, var(--ni-ink) 6%, transparent);\n  font-size: 14px;\n  line-height: 1.4;\n  color: var(--ni-ink);\n}\n.vc-ni-tools {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding-bottom: 12px;\n}\n.vc-ni-tools input,\n.vc-ni-tools button {\n  padding: 8px 12px;\n  background: var(--ni-fill);\n  font-weight: 500;\n  border-radius: 8px;\n}\n.vc-ni-tools input {\n  flex: 1;\n  min-width: 140px;\n  color: inherit;\n  border: 1px solid var(--ni-line);\n  font: inherit;\n}\n.vc-ni-tools input::placeholder {\n  color: var(--ni-faint);\n}\n.vc-ni button:focus-visible,\n.vc-ni input:focus-visible,\n.vc-ni-bell:focus-visible {\n  outline: 2px solid var(--focus-primary, #68bcff);\n  outline-offset: -2px;\n}\n.vc-ni-list {\n  overflow: auto;\n  max-height: min(52vh, 550px);\n  scrollbar-width: thin;\n  border-block: 1px solid var(--ni-line);\n}\n.vc-ni-empty {\n  padding: 44px 10px;\n  color: var(--ni-faint);\n  text-align: center;\n}\n.vc-ni-row {\n  display: flex;\n  align-items: center;\n  position: relative;\n}\n.vc-ni-row + .vc-ni-row {\n  border-top: 1px solid var(--ni-line);\n}\n.vc-ni-row[data-new=true]::before {\n  content: \"\";\n  position: absolute;\n  inset: 20px auto auto 3px;\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--brand-400, #8790ff);\n  pointer-events: none;\n}\n.vc-ni-row:hover,\n.vc-ni-tools button:enabled:hover,\n.vc-ni-channel:hover {\n  background-color: var(--ni-line);\n}\n.vc-ni .vc-ni-entry {\n  display: grid;\n  flex: 1;\n  min-width: 0;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 2px;\n  padding: 14px 10px 14px 21px;\n  text-align: left;\n}\n.vc-ni-line {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n.vc-ni-line strong,\n.vc-ni-source,\n.vc-ni-preview {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.vc-ni-line strong {\n  font-weight: 650;\n  font-size: 15px;\n}\n.vc-ni-line time {\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n  color: var(--ni-faint);\n}\n.vc-ni-source {\n  color: var(--text-link, #64bfff);\n  font-size: 13px;\n}\n.vc-ni .vc-ni-channel {\n  width: 32px;\n  height: 32px;\n  margin-right: 6px;\n  border-radius: 8px;\n  font-size: 20px;\n  color: var(--ni-faint);\n}\n.vc-ni-footer {\n  justify-content: space-between;\n  padding: 12px 0 0;\n}\n.vc-ni button:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n.vc-ni [role=alert],\n.vc-ni .vc-ni-danger {\n  color: var(--text-danger, #ff8185);\n}\n", classNames: {}, dom: null
+            name: plugin.managedStyle, source: "/* style.css */\n.vc-ni-anchor {\n  display: flex;\n  justify-content: center;\n  width: var(--custom-guild-list-width, 100%);\n  margin: 0;\n}\n.vc-ni-bell,\n.vc-ni button {\n  cursor: pointer;\n  font: inherit;\n  color: inherit;\n  background: transparent;\n  border: 0;\n}\n.vc-ni-bell {\n  display: grid;\n  place-items: center;\n  position: relative;\n  box-sizing: border-box;\n  padding: 0;\n  width: var(--guildbar-avatar-size, 40px);\n  height: var(--guildbar-avatar-size, 40px);\n  border-radius: 13px;\n  color: var(--interactive-icon-default, #b5bac1);\n  background: var(--background-surface-high, #303138);\n}\n.vc-ni-bell:hover,\n.vc-ni-tools button[aria-pressed=true] {\n  background: var(--brand-500, #5865f2);\n  color: white;\n}\n.vc-ni-bell span {\n  position: absolute;\n  bottom: -3px;\n  right: -4px;\n  border-radius: 12px;\n  min-width: 12px;\n  padding: 1px 4px;\n  border: 2px solid var(--background-base-lowest, #17181b);\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 16px;\n  background: var(--status-danger, #da373c);\n  color: white;\n}\n.vc-ni {\n  --ni-ink: var(--text-default, var(--text-normal, #eee));\n  --ni-faint: var(--text-muted, #aaa);\n  --ni-line: color-mix(in srgb, var(--ni-ink) 11%, transparent);\n  --ni-fill: color-mix(in srgb, var(--ni-ink) 6%, transparent);\n  font-size: 14px;\n  line-height: 1.4;\n  color: var(--ni-ink);\n}\n.vc-ni-tools {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding-bottom: 12px;\n}\n.vc-ni-tools input,\n.vc-ni-tools button {\n  padding: 8px 12px;\n  background: var(--ni-fill);\n  font-weight: 500;\n  border-radius: 8px;\n}\n.vc-ni-tools input {\n  flex: 1;\n  min-width: 140px;\n  color: inherit;\n  border: 1px solid var(--ni-line);\n  font: inherit;\n}\n.vc-ni-tools input::placeholder {\n  color: var(--ni-faint);\n}\n.vc-ni button:focus-visible,\n.vc-ni input:focus-visible,\n.vc-ni-bell:focus-visible {\n  outline: 2px solid var(--focus-primary, #68bcff);\n  outline-offset: -2px;\n}\n.vc-ni-list {\n  overflow: auto;\n  max-height: min(52vh, 550px);\n  scrollbar-width: thin;\n  border-block: 1px solid var(--ni-line);\n}\n.vc-ni-empty {\n  padding: 44px 10px;\n  color: var(--ni-faint);\n  text-align: center;\n}\n.vc-ni-row {\n  display: flex;\n  align-items: center;\n  position: relative;\n}\n.vc-ni-row + .vc-ni-row {\n  border-top: 1px solid var(--ni-line);\n}\n.vc-ni-row[data-new=true]::before {\n  content: \"\";\n  position: absolute;\n  inset: 20px auto auto 3px;\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--brand-400, #8790ff);\n  pointer-events: none;\n}\n.vc-ni-row:hover,\n.vc-ni-tools button:enabled:hover,\n.vc-ni-channel:hover {\n  background-color: var(--ni-line);\n}\n.vc-ni .vc-ni-entry {\n  display: grid;\n  flex: 1;\n  min-width: 0;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 2px;\n  padding: 14px 10px 14px 21px;\n  text-align: left;\n}\n.vc-ni-line {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n.vc-ni-line strong,\n.vc-ni-source,\n.vc-ni-preview {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.vc-ni-line strong {\n  font-weight: 650;\n  font-size: 15px;\n}\n.vc-ni-line time {\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n  color: var(--ni-faint);\n}\n.vc-ni-source {\n  color: var(--text-link, #64bfff);\n  font-size: 13px;\n}\n.vc-ni .vc-ni-channel {\n  width: 32px;\n  height: 32px;\n  margin-right: 6px;\n  border-radius: 8px;\n  font-size: 20px;\n  color: var(--ni-faint);\n}\n.vc-ni-footer {\n  justify-content: space-between;\n  padding: 12px 0 0;\n}\n.vc-ni button:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n.vc-ni [role=alert],\n.vc-ni .vc-ni-danger {\n  color: var(--text-danger, #ff8185);\n}\n.vc-ni-heading,\n.vc-ni-media {\n  display: flex;\n  align-items: center;\n  gap: 7px;\n  min-width: 0;\n}\n.vc-ni-nsfw {\n  flex-shrink: 0;\n  padding: 2px 6px;\n  font-size: 11px;\n  font-weight: 700;\n  letter-spacing: 0.04em;\n  border-radius: 5px;\n  color: var(--text-danger, #ff949a);\n  background: color-mix(in srgb, currentColor 12%, transparent);\n}\n.vc-ni-open,\n.vc-ni-media {\n  margin-top: 3px;\n  font-size: 13px;\n  font-weight: 500;\n}\n.vc-ni-open {\n  color: var(--ni-ink);\n}\n.vc-ni-entry:hover .vc-ni-open {\n  text-decoration: underline;\n}\n.vc-ni-media svg {\n  flex-shrink: 0;\n}\n.vc-ni-credit {\n  font-size: 12px;\n  color: var(--ni-faint);\n}\n", classNames: {}, dom: null
         });
         metadata[plugin.name] = { folderName: "src/userplugins/notificationInbox", userPlugin: true };
         vc.Plugins.plugins[plugin.name] = plugin;

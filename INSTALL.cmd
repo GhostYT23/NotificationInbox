@@ -1,10 +1,12 @@
 @echo off
+rem NotificationInbox by GhostYT23 - MIT License
 setlocal EnableExtensions DisableDelayedExpansion
-title NotificationInbox - Vencord
+title NotificationInbox - Vencord - GhostYT23
 color 0B
 echo.
 echo  =============================================================
 echo                NotificationInbox  -  Vencord
+echo                        by GhostYT23
 echo  =============================================================
 echo.
 echo  Save your work first. This script closes Discord and ends calls.

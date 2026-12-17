@@ -1,6 +1,8 @@
 @echo off
+rem NotificationInbox by GhostYT23 - MIT License
 setlocal EnableExtensions DisableDelayedExpansion
-title NotificationInbox - Vencord check
+title NotificationInbox - Vencord check - GhostYT23
+echo NotificationInbox by GhostYT23
 echo Checking compatibility only. Discord will stay open.
 echo Solo verifica. Discord rimane aperto.
 pushd "%~dp0" || exit /b 1
