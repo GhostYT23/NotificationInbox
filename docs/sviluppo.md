@@ -23,7 +23,7 @@ La versione 1.0.0 salvava stringhe semplici. La chiave identifica le chiamate an
 Esegui il comando seguente nella radice del plugin con Node.js 24. Usa il supporto nativo per TypeScript e il sistema di test di Node. Non richiede pacchetti aggiuntivi, credenziali Discord o accesso alla rete.
 
 ```sh
-node --test tests/inbox.test.mjs tests/windows.test.mjs
+node --test tests/inbox.test.mjs tests/windows.test.mjs tests/triage.test.mjs
 ```
 
 I test sostituiscono le dipendenze Vencord con dati e funzioni in memoria. Verificano ordinamento, duplicati, destinazioni non valide, chiamate, reazioni, discussioni, promemoria, anteprime, separazione degli account, limite di voci, cancellazione, errori di scrittura, cambio lingua e compatibilità con lo storico. Non verificano i moduli Webpack del client in esecuzione o i permessi di notifica del sistema operativo.
@@ -73,3 +73,20 @@ Per aprire una segnalazione usa i [moduli GitHub](https://github.com/GhostYT23/N
 1. [Controlla le nuove segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+triage%22). Collega i duplicati alla segnalazione originale e chiudili.
 2. Dopo il primo controllo rimuovi `needs triage`. Se manca un dettaglio, chiedilo e applica `needs info` fino alla risposta. Aggiungi `confirmed` quando hai verificato il bug.
 3. Collega la correzione alla segnalazione. Indica la prima release che la contiene e come verificarla.
+
+### Classificazione e priorità
+
+[Tutte le etichette](https://github.com/GhostYT23/NotificationInbox/labels) · [Priorità alta](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22priority%3A+high%22) · [In attesa di dettagli](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+info%22)
+
+I moduli assegnano il tipo di segnalazione e l’etichetta per l’italiano. All’apertura, il workflow usa i primi due menu per riconoscere area, tipo di installazione e script Windows. Non assegna priorità né chiude segnalazioni. Dopo eventuali modifiche correggi le etichette a mano. Se cambi i menu aggiorna anche lo [script di classificazione](../.github/scripts/triage.mjs).
+
+Scegli una sola priorità dopo aver controllato impatto e riproducibilità.
+
+| Etichetta | Quando usarla |
+| --- | --- |
+| `priority: critical` | Perdita di dati confermata o avvio di Discord bloccato senza rimedio temporaneo |
+| `priority: high` | Funzione essenziale inutilizzabile per molti utenti o regressione importante confermata |
+| `priority: normal` | Problema riproducibile con impatto limitato o rimedio temporaneo |
+| `priority: low` | Ritocco estetico o miglioramento non bloccante |
+
+Usa `regression` se la funzione era operativa in una versione precedente. Passa da `in progress` a `needs testing` quando la correzione è pronta da provare. Per `upstream` aggiungi il link al problema esterno. Per le vulnerabilità segui le [istruzioni di sicurezza](../.github/SECURITY.md#italiano).

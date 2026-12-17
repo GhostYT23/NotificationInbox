@@ -1,10 +1,12 @@
 # NotificationInbox for Vencord
 
-*By [GhostYT23](https://github.com/GhostYT23)*
+[![Inbox and issue forms](https://github.com/GhostYT23/NotificationInbox/actions/workflows/inbox.yml/badge.svg?branch=main)](https://github.com/GhostYT23/NotificationInbox/actions/workflows/inbox.yml) [![Windows setup tests](https://github.com/GhostYT23/NotificationInbox/actions/workflows/windows-reader.yml/badge.svg?branch=main)](https://github.com/GhostYT23/NotificationInbox/actions/workflows/windows-reader.yml)
+
+**Find the Discord ping you missed.** NotificationInbox gives you a searchable local history, direct links to messages and synced read status. Available in English and Italian. *By [GhostYT23](https://github.com/GhostYT23)*
 
 **[Download v1.5.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
-**Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
+**Press Alt + Shift + N** or click the bell below Home. The newest alerts appear first, even when Discord only played a sound. History stays on your device, up to 500 entries per account.
 
 ![Inbox with an NSFW alert, two photos and a video with a caption, a GIF and a call.](docs/preview.png)
 
@@ -142,7 +144,7 @@ For source builds from a ZIP, replace the plugin folder, rebuild and restart. To
 | “VBArray expected” or “Prevista VBArray” at step 1 | Extract v1.2.1 or later into a fresh folder and run its `INSTALL.cmd`. Replace the entire package, including `windows/setup.js`. No uninstall or backup restore is needed. |
 | Git reports a SHA-256 error | Update Git or use the ZIP download. |
 | Plugin missing | On Windows check whether an update replaced the file. Try `INSTALL.cmd` again. For source builds check the path to `index.tsx` and the build output. Confirm that Discord uses the same checkout you built. |
-| Bell hidden | Try **Alt + Shift + N** with Discord focused. Temporarily disable themes that change the server list. |
+| Bell hidden | Press **Alt + Shift + N** with Discord focused and select **Show bell** if available. Temporarily disable themes that change the server list. |
 | Missing notifications | Check channel notification settings and restart Discord. Updates to Discord can change internal events. |
 | Message unavailable | Try **#**. The message may have been deleted or you may have lost access. |
 | Storage warning | Check free disk space and profile storage permissions. Recent entries may only be in memory. |
@@ -152,6 +154,8 @@ For source builds from a ZIP, replace the plugin folder, rebuild and restart. To
 [Search existing issues](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) before opening a new one. If you find the same problem, add your version and any new steps to that thread.
 
 [Report a bug](https://github.com/GhostYT23/NotificationInbox/issues/new?template=01-bug-en.yml) · [Installation problems](https://github.com/GhostYT23/NotificationInbox/issues/new?template=02-setup-en.yml) · [Request a feature](https://github.com/GhostYT23/NotificationInbox/issues/new?template=03-feature-en.yml) · [Ask a question](https://github.com/GhostYT23/NotificationInbox/issues/new?template=04-help-en.yml)
+
+[Report a documentation or translation error](https://github.com/GhostYT23/NotificationInbox/issues/new?template=05-docs.md) · [Security](.github/SECURITY.md#english) · [Community guidelines](.github/CODE_OF_CONDUCT.md#english) · [Changelog](CHANGELOG.md#english)
 
 **Issues are public.** Remove usernames, tokens, private messages and personal paths from screenshots and error messages. [Reporting tips](.github/SUPPORT.md)
 

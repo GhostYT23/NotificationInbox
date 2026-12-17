@@ -23,7 +23,7 @@ Version 1.0.0 stored plain strings. An old call is identifiable by its key, but 
 Run the following command at the plugin root with Node.js 24. It uses Node’s built-in TypeScript support and test runner. No package installation, Discord credentials or network access are needed.
 
 ```sh
-node --test tests/inbox.test.mjs tests/windows.test.mjs
+node --test tests/inbox.test.mjs tests/windows.test.mjs tests/triage.test.mjs
 ```
 
 The test module maps Vencord imports to in-memory fixtures. It covers ordering, duplicate events, invalid routes, calls, reactions, threads, reminders, preview limits, account isolation, the history cap, clearing, storage failures, language switching and legacy entries. It does not exercise Discord’s live Webpack modules or desktop notification permissions.
@@ -73,3 +73,20 @@ Use the [issue forms](https://github.com/GhostYT23/NotificationInbox/issues/new/
 1. [Review new reports](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+triage%22). Link duplicates to the original issue and close the duplicate.
 2. Remove `needs triage` after the initial review. Use `needs info` for a specific follow-up question and remove it when answered. Add `confirmed` once a bug is verified.
 3. Link the fix to its issue. Mention the first release containing the fix and explain how to check it.
+
+### Triage and priorities
+
+[All labels](https://github.com/GhostYT23/NotificationInbox/labels) · [High priority](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22priority%3A+high%22) · [Waiting for details](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue+is%3Aopen+label%3A%22needs+info%22)
+
+Forms label the report type and Italian submissions. The issue workflow runs once on opening and adds matching area, build and Windows labels from the first two dropdowns. It never sets priority or closes reports. Correct labels manually after edits. Keep the dropdown wording and the [classifier](.github/scripts/triage.mjs) in sync.
+
+Choose one priority after checking impact and reproducibility.
+
+| Label | Use when |
+| --- | --- |
+| `priority: critical` | Confirmed data loss or Discord cannot start and there is no workaround |
+| `priority: high` | A core function is broken for many users or a major regression is confirmed |
+| `priority: normal` | The issue is reproducible with limited impact or a workaround |
+| `priority: low` | Cosmetic polish or a non-blocking improvement |
+
+Use `regression` when a previous version worked. Move from `in progress` to `needs testing` when a fix is available. Link any dependency tracked under `upstream`. Keep vulnerability details out of issues and follow the [security policy](.github/SECURITY.md#english).

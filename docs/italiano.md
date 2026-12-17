@@ -1,12 +1,14 @@
 # NotificationInbox
 
-*Di [GhostYT23](https://github.com/GhostYT23)*
+[![Test inbox e moduli](https://github.com/GhostYT23/NotificationInbox/actions/workflows/inbox.yml/badge.svg?branch=main)](https://github.com/GhostYT23/NotificationInbox/actions/workflows/inbox.yml) [![Test Windows](https://github.com/GhostYT23/NotificationInbox/actions/workflows/windows-reader.yml/badge.svg?branch=main)](https://github.com/GhostYT23/NotificationInbox/actions/workflows/windows-reader.yml)
+
+**Hai sentito un ping su Discord ma non sai da dove arriva?** Con NotificationInbox per Vencord puoi cercare nella cronologia locale, aprire il messaggio originale e sincronizzare lo stato di lettura. Disponibile in inglese e italiano. *Di [GhostYT23](https://github.com/GhostYT23)*
 
 **[Scarica v1.5.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
 
-**Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
+**Premi Alt + Maiusc + N** o clicca la campanella sotto Home. Le notifiche più recenti sono in alto, anche se hai sentito solo il suono. La cronologia conserva fino a 500 avvisi per account sul dispositivo.
 
-NotificationInbox è un plugin indipendente per [Vencord](https://github.com/Vendicated/Vencord). La lingua predefinita è l’inglese.
+La lingua predefinita è l’inglese.
 
 **Per passare all’italiano**, apri le impostazioni di Vencord, vai su **Plugin → NotificationInbox → ⚙ → Language**, scegli **Italiano** e salva. La scelta vale solo per questo plugin. Cambiano anche le date, le descrizioni dei pulsanti e le etichette degli avvisi registrati dalla versione 1.1.0. I messaggi, i nomi e i testi forniti da Discord restano nella lingua originale. Alcune voci della versione 1.0.0 conservano le etichette italiane originali.
 
@@ -146,6 +148,8 @@ Se compili dallo ZIP, sostituisci la cartella del plugin e ricompila. Per rimuov
 [Cerca tra le segnalazioni](https://github.com/GhostYT23/NotificationInbox/issues?q=is%3Aissue) prima di aprirne una nuova. Se trovi lo stesso problema, aggiungi la tua versione ed eventuali nuovi passaggi nella discussione esistente.
 
 [Segnala un bug](https://github.com/GhostYT23/NotificationInbox/issues/new?template=01-bug-it.yml) · [Problemi di installazione](https://github.com/GhostYT23/NotificationInbox/issues/new?template=02-setup-it.yml) · [Proponi una funzione](https://github.com/GhostYT23/NotificationInbox/issues/new?template=03-feature-it.yml) · [Chiedi aiuto](https://github.com/GhostYT23/NotificationInbox/issues/new?template=04-help-it.yml)
+
+[Segnala un errore nella guida o nella traduzione](https://github.com/GhostYT23/NotificationInbox/issues/new?template=05-docs.md) · [Sicurezza](../.github/SECURITY.md#italiano) · [Regole della community](../.github/CODE_OF_CONDUCT.md#italiano) · [Novità](../CHANGELOG.md#italiano)
 
 **Le segnalazioni sono pubbliche.** Oscura nomi utente, token, messaggi privati e percorsi personali nelle schermate e nei testi di errore. [Consigli per le segnalazioni](../.github/SUPPORT.md#italiano)
 
