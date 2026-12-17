@@ -1,10 +1,12 @@
 # NotificationInbox for Vencord
 
-**[Download v1.3.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.3.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
+*By [GhostYT23](https://github.com/GhostYT23)*
+
+**[Download v1.4.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
 **Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
 
-![Four example notifications in the inbox, including a call, a reaction, a DM and a server message.](docs/preview.png)
+![Inbox with an NSFW alert, two photos and a video with a caption, a GIF and a call.](docs/preview.png)
 
 *Preview with fictional data in a test environment. Your Discord theme may look different.*
 
@@ -18,7 +20,7 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ### Windows with Vencord or Orion already installed
 
-1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.3.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
 2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
 3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
 
@@ -63,7 +65,7 @@ Quit Discord completely, run `pnpm inject` from the same directory and select yo
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.3.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.3.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.3.0` to `notificationInbox`.
+1. Extract [NotificationInbox v1.4.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.4.0` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
@@ -93,11 +95,17 @@ The inbox tracks its own read status. Opening a channel may also mark it as read
 - Capture starts when the plugin is active and Discord is open. It cannot retrieve earlier alerts, mobile-only pushes, events suppressed upstream or voice join and leave sounds.
 - Discord can emit notification events with sound disabled. An inbox entry does not guarantee that a sound played.
 
+### Attachments
+
+With **Notification previews** enabled, new message entries can show attachment types and counts alongside the caption. For example, **Photo ×2 · Video** means two images and one video. The inbox also recognizes GIFs, audio, voice messages, PDFs, documents, archives and stickers. Try searching for **Photo**, **GIF** or **NSFW**.
+
+The plugin uses metadata supplied by Discord and recognizes standalone Tenor and Giphy GIF links. Unknown file types appear as **Attachment**. No files are downloaded. Turning previews off stops the inbox from saving captions and attachment types for new messages.
+
 ### Age-restricted channels
 
 **Age-restricted channel alerts** is on by default. When Discord marks your account as eligible and delivers a message event, the inbox can show the server, channel and time before you select **Continue**. This applies to allowed mentions and channels set to **All Messages**. These entries update the badge without adding a sound or desktop banner.
 
-The entry retains navigation IDs without a sender or preview. Click it to open the channel and follow Discord’s confirmation prompt. New notifications after confirmation use your usual preferences. Earlier entries stay preview-free.
+Look for the **NSFW** badge. **Click the notification** to open the message and select **Continue** if Discord prompts you. The **#** button opens just the chat. Before confirmation, the entry keeps navigation IDs without a sender, caption or attachment type. New notifications after confirmation use your usual preferences. Earlier entries stay preview-free.
 
 Hidden or muted channels, blocked senders, silent messages, Do Not Disturb and restricted hours are excluded. You can turn the feature off in NotificationInbox settings.
 

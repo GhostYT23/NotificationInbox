@@ -1,6 +1,8 @@
 # NotificationInbox
 
-**[Scarica v1.3.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.3.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
+*Di [GhostYT23](https://github.com/GhostYT23)*
+
+**[Scarica v1.4.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
 
@@ -8,7 +10,7 @@ NotificationInbox è un plugin indipendente per [Vencord](https://github.com/Ven
 
 **Per passare all’italiano**, apri le impostazioni di Vencord, vai su **Plugin → NotificationInbox → ⚙ → Language**, scegli **Italiano** e salva. La scelta vale solo per questo plugin. Cambiano anche le date, le descrizioni dei pulsanti e le etichette degli avvisi registrati dalla versione 1.1.0. I messaggi, i nomi e i testi forniti da Discord restano nella lingua originale. Alcune voci della versione 1.0.0 conservano le etichette italiane originali.
 
-![Anteprima con dati simulati. La campanella mostra quattro avvisi. La lista include una chiamata, una reazione, un DM e un messaggio di un server.](preview-it.png)
+![Inbox con un avviso NSFW, due foto e un video con didascalia, una GIF e una chiamata.](preview-it.png)
 
 *Anteprima del componente in un ambiente di prova con dati fittizi. Il tema di Discord può modificarne l’aspetto.*
 
@@ -16,7 +18,7 @@ NotificationInbox è un plugin indipendente per [Vencord](https://github.com/Ven
 
 ### Windows con Vencord o Orion già installato
 
-1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.3.0.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
+1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
 2. **Termina le chiamate e salva il lavoro.** Fai doppio clic su **`INSTALL.cmd`**. Lo script forza la chiusura di Discord e lo riapre. Non servono PowerShell, Git, Node.js o privilegi di amministratore.
 3. Premi **Alt + Maiusc + N** in Discord. Se avevi disattivato il plugin, riattivalo nelle impostazioni di Vencord e riavvia Discord.
 
@@ -59,7 +61,7 @@ Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Sele
 
 #### Usare lo ZIP per compilare il plugin
 
-Lo [ZIP della release v1.3.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.3.0.zip) contiene la cartella `NotificationInbox-1.3.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+Lo [ZIP della release v1.4.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip) contiene la cartella `NotificationInbox-1.4.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
 
 #### Attivazione
 
@@ -87,11 +89,17 @@ Lo stato di lettura dell’inbox è indipendente da quello di Discord. Aprire un
 - La registrazione inizia con il plugin attivo e Discord aperto. Non recupera notifiche precedenti, avvisi ricevuti soltanto sul telefono, eventi bloccati a monte o suoni come ingresso e uscita da una chat vocale.
 - Discord può generare un evento anche con audio disattivato. La presenza di una voce non dimostra che dagli altoparlanti sia uscito un suono.
 
+### Allegati
+
+Con **Anteprime delle notifiche** attivo, i nuovi messaggi possono mostrare il tipo e il numero degli allegati accanto al testo. Ad esempio, **Foto ×2 · Video** indica due immagini e un video. L’inbox riconosce anche GIF, file audio, messaggi vocali, PDF, documenti, archivi e adesivi. Puoi cercare **Foto**, **GIF** o **NSFW** nella barra di ricerca.
+
+Il plugin usa i metadati ricevuti da Discord e riconosce anche i singoli link alle GIF di Tenor e Giphy. Se il formato è sconosciuto, mostra **Allegato**. Non scarica i file. Disattivando le anteprime, i nuovi avvisi non conserveranno né il testo né il tipo di allegato.
+
 ### Canali con limiti di età
 
 **Avvisi dai canali con limiti di età** è attivo per impostazione predefinita. Se Discord consente l’accesso al tuo account e invia l’evento al client, l’inbox può mostrare server, canale e orario prima che tu prema **Continua**. Vale per le menzioni consentite e i canali impostati su **Tutti i messaggi**. Queste voci aggiornano il contatore senza generare suoni o banner aggiuntivi.
 
-La voce conserva gli ID necessari alla navigazione, senza mittente né anteprima. Cliccala per aprire il canale e seguire la conferma di Discord. Le nuove notifiche dopo la conferma seguono le normali preferenze. Le voci precedenti restano senza anteprima.
+Il badge **NSFW** identifica il canale. **Clicca sulla notifica** per aprire il messaggio e premi **Continua** se Discord lo richiede. Il pulsante **#** apre solo la chat. Prima della conferma l’avviso conserva gli ID necessari alla navigazione, senza mittente, testo o tipo di allegato. Dopo la conferma le nuove notifiche seguono le tue preferenze. Le voci precedenti restano senza anteprima.
 
 Sono esclusi canali nascosti o silenziati, mittenti bloccati, messaggi silenziosi, modalità Non disturbare e orari con restrizioni. Puoi disattivare la funzione nelle impostazioni di NotificationInbox.
 

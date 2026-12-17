@@ -4,6 +4,12 @@
 
 ## English
 
+### 1.4.0
+
+- Added a searchable **NSFW** badge and instructions for opening messages that require confirmation in Discord.
+- Show attachment types and counts alongside captions in new message previews. Search by type in either interface language.
+- Added GhostYT23 credits to Windows scripts, the inbox and both guides.
+
 ### 1.3.0
 
 - Show the source and time of eligible age-restricted channel alerts before selecting **Continue**. Discord handles access and confirmation as usual.
@@ -44,6 +50,12 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.4.0
+
+- Aggiunti il badge **NSFW**, ricercabile nell’inbox, e le istruzioni per aprire i messaggi che richiedono la conferma di Discord.
+- Le nuove anteprime mostrano il tipo e il numero degli allegati insieme alla didascalia. Puoi cercare il tipo di allegato nella lingua dell’interfaccia.
+- Aggiunti i crediti di GhostYT23 agli script Windows, all’inbox e a entrambe le guide.
 
 ### 1.3.0
 
