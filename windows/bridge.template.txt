@@ -1,0 +1,33 @@
+// NotificationInbox for Vencord. Generated from the MIT-licensed plugin sources.
+(function (vc, metadata) {
+    "use strict";
+    try {
+        if (vc.Plugins.plugins.NotificationInbox) return;
+        const module = { exports: {} };
+        const require = name => {
+            switch (name) {
+                case "@api/DataStore": return vc.Api.DataStore;
+                case "@api/Settings": return vc.Api.Settings;
+                case "@api/ServerList": return { ...vc.Api.ServerList, ServerListRenderPosition: { Above: 0 } };
+                case "@webpack/common": return vc.Webpack.Common;
+                case "@components/ErrorBoundary": return { __esModule: true, default: vc.Components.ErrorBoundary };
+                case "@utils/types": return {
+                    __esModule: true, default: plugin => plugin,
+                    OptionType: { BOOLEAN: 3, SELECT: 4 }
+                };
+                default: throw new Error("Unsupported Vencord module " + name);
+            }
+        };
+        /* PLUGIN */
+        const plugin = module.exports.default;
+        plugin.enabledByDefault = true;
+        plugin.managedStyle = "notificationInbox.local.css";
+        vc.Api.Styles.styleMap.set(plugin.managedStyle, {
+            name: plugin.managedStyle, source: /* CSS */, classNames: {}, dom: null
+        });
+        metadata[plugin.name] = { folderName: "src/userplugins/notificationInbox", userPlugin: true };
+        vc.Plugins.plugins[plugin.name] = plugin;
+    } catch (error) {
+        console.error("[NotificationInbox] Registration failed", error);
+    }
+})(__NI_VENCORD__, __NI_METADATA__);

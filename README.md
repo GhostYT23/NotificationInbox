@@ -1,6 +1,6 @@
 # NotificationInbox for Vencord
 
-**[Download v1.1.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.1.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [MIT](LICENSE)
+**[Download v1.2.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 **Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
 
@@ -16,9 +16,21 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ## Installation
 
-NotificationInbox is an independent [Vencord](https://github.com/Vendicated/Vencord) userplugin. **You need a Vencord source build** because the standard installer cannot load TypeScript plugins directly. These instructions cover Discord desktop. Client modifications may violate [Discord’s terms](https://discord.com/terms).
+### Windows with Vencord or Orion already installed
 
-### If you already build Vencord
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
+3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
+
+The script uses Windows Script Host. Before closing Discord it checks the package and the link to `%APPDATA%\Vencord\dist`, stages the change and verifies a backup. It edits only `renderer.js` in the existing build. It preserves Orion, `dist.orion-backup`, themes and settings. Each change creates a separate copy at `%APPDATA%\Vencord\dist.notificationInbox-backup\copy-…\renderer.js`.
+
+It supports recognized Discord Stable, PTB and Canary installations under `%LOCALAPPDATA%`. It reopens previously running clients. If all clients are closed and exactly one is compatible, it starts that one. If several are compatible, start the one you want first. Wait for any updates to finish before retrying. For unrecognized builds or systems with Windows Script Host disabled, use the source instructions.
+
+### Build from source
+
+This is an alternative for Windows, macOS and Linux. Choose one method. NotificationInbox is an independent [Vencord](https://github.com/Vendicated/Vencord) userplugin. Client modifications may violate [Discord’s terms](https://discord.com/terms).
+
+#### If you already build Vencord
 
 Run these commands from the Vencord root directory.
 
@@ -29,7 +41,7 @@ pnpm build --dev
 
 If Discord already uses this checkout, [enable the plugin](#enable-the-plugin). Otherwise, completely quit Discord, including the tray icon, and run `pnpm inject` first.
 
-### If you use the standard installer
+#### If this is your first source build
 
 Install [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/) 22 or later and [pnpm](https://pnpm.io/installation). Open a terminal where you want to keep Vencord.
 
@@ -43,15 +55,15 @@ pnpm build --dev
 
 Quit Discord completely, run `pnpm inject` from the same directory and select your Discord installation. Keep the Vencord directory in place because Discord now uses that local build.
 
-### If you downloaded the ZIP
+#### Using the ZIP as plugin source
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.1.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.1.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.1.0` to `notificationInbox`.
+1. Extract [NotificationInbox v1.2.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.2.0` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
-### Enable the plugin
+#### Enable the plugin
 
 1. Reopen Discord and go to **User Settings → Vencord → Plugins**.
 2. Enable **NotificationInbox** and restart Discord to apply the patches.
@@ -85,6 +97,10 @@ A preview may survive deletion of the original message. Anyone with access to th
 
 ## Update or uninstall
 
+**Windows scripts.** Run the new release’s `INSTALL.cmd` to update. Run it again if an Orion or Vencord update replaces the file. An identical install leaves Discord running. Double-click `UNINSTALL.cmd` to remove only this plugin and restart Discord. History stays on your device. Use **Clear inbox** before uninstalling to delete it.
+
+If final verification fails, the script attempts to restore the previous file. If Discord stops opening, quit it completely including the tray icon. Copy `renderer.js` from the backup printed by the script into `%APPDATA%\Vencord\dist`. Use only the backup made just before the change, for the same Vencord version.
+
 For Git installations, run these commands from the Vencord root and restart Discord.
 
 ```sh
@@ -92,14 +108,14 @@ git -C src/userplugins/notificationInbox pull --ff-only
 pnpm build --dev
 ```
 
-For ZIP installations, replace the plugin folder, rebuild and restart. To uninstall, clear the inbox first if you want to remove its history. Disable the plugin, move its folder outside `src/userplugins`, rebuild and restart.
+For source builds from a ZIP, replace the plugin folder, rebuild and restart. To uninstall, clear the inbox first if you want to remove its history. Disable the plugin, move its folder outside `src/userplugins`, rebuild and restart.
 
 ## Troubleshooting
 
 | Problem | What to check |
 | --- | --- |
 | Git reports a SHA-256 error | Update Git or use the ZIP download. |
-| Plugin missing | Check the path to `index.tsx` and the build output. Confirm that Discord uses the same checkout you built. |
+| Plugin missing | On Windows check whether an update replaced the file. Try `INSTALL.cmd` again. For source builds check the path to `index.tsx` and the build output. Confirm that Discord uses the same checkout you built. |
 | Bell hidden | Try **Alt + Shift + N** with Discord focused. Temporarily disable themes that change the server list. |
 | Missing notifications | Check channel notification settings and restart Discord. Updates to Discord can change internal events. |
 | Message unavailable | Try **#**. The message may have been deleted or you may have lost access. |

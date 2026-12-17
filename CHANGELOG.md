@@ -4,6 +4,11 @@
 
 ## English
 
+### 1.2.0
+
+- Added `INSTALL.cmd` and `UNINSTALL.cmd` for compatible Windows Vencord installations, including Orion.
+- Added per-change backups, package checks, automatic restart and recovery tests.
+
 ### 1.1.0
 
 - English is now the default. Choose **Italiano** in the plugin’s **Language** setting.
@@ -19,6 +24,11 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.2.0
+
+- Aggiunti `INSTALL.cmd` e `UNINSTALL.cmd` per installazioni Windows compatibili di Vencord, compreso Orion.
+- Aggiunti backup per ogni modifica, verifica del pacchetto, riavvio automatico e test di ripristino.
 
 ### 1.1.0
 

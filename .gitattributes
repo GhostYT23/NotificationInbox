@@ -1,2 +1,5 @@
 * text=auto eol=lf
 *.png binary
+*.cmd -text
+windows/plugin.sha256 -text
+windows/plugin.txt text eol=lf

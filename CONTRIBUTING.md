@@ -22,7 +22,7 @@ Version 1.0.0 stored plain strings. An old call is identifiable by its key, but 
 Run the following command at the plugin root with Node.js 24. It uses Node’s built-in TypeScript support and test runner. No package installation, Discord credentials or network access are needed.
 
 ```sh
-node --test tests/inbox.test.mjs
+node --test tests/inbox.test.mjs tests/windows.test.mjs
 ```
 
 The test module maps Vencord imports to in-memory fixtures. It covers ordering, duplicate events, invalid routes, calls, reactions, threads, reminders, preview limits, account isolation, the history cap, clearing, storage failures, language switching and legacy entries. It does not exercise Discord’s live Webpack modules or desktop notification permissions.
@@ -33,6 +33,14 @@ For the desktop build, follow the [installation instructions](README.md#installa
 pnpm test:ts
 pnpm build --dev
 ```
+
+### Windows scripts
+
+After editing sources, CSS or `windows/bridge.template.txt`, run `node windows/build.mjs /path/to/Vencord` from the plugin root. This uses esbuild from Vencord’s installed dependencies. Commit both `windows/plugin.txt` and `windows/plugin.sha256`. The checksum detects accidental damage. It cannot authenticate the ZIP.
+
+The batch file runs `windows/setup.js` with Windows JScript. It looks for a unique insertion point before the plugin manager starts. Uninstall strips the marked block. Keep the setup helper compatible with classic JScript.
+
+Checks on published Vencord 1.15.22 and Orion v4.11.7 renderer files covered syntax after insertion, repeat installation and byte-for-byte restoration. Node tests simulate Windows services. Closing and reopening Discord on Windows still needs a native test.
 
 ### Manual smoke test
 

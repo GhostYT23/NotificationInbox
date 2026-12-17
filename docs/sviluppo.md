@@ -22,7 +22,7 @@ La versione 1.0.0 salvava stringhe semplici. La chiave identifica le chiamate an
 Esegui il comando seguente nella radice del plugin con Node.js 24. Usa il supporto nativo per TypeScript e il sistema di test di Node. Non richiede pacchetti aggiuntivi, credenziali Discord o accesso alla rete.
 
 ```sh
-node --test tests/inbox.test.mjs
+node --test tests/inbox.test.mjs tests/windows.test.mjs
 ```
 
 I test sostituiscono le dipendenze Vencord con dati e funzioni in memoria. Verificano ordinamento, duplicati, destinazioni non valide, chiamate, reazioni, discussioni, promemoria, anteprime, separazione degli account, limite di voci, cancellazione, errori di scrittura, cambio lingua e compatibilità con lo storico. Non verificano i moduli Webpack del client in esecuzione o i permessi di notifica del sistema operativo.
@@ -33,6 +33,14 @@ Per la versione desktop segui le [istruzioni di installazione](italiano.md#insta
 pnpm test:ts
 pnpm build --dev
 ```
+
+### Script Windows
+
+Dopo le modifiche a sorgenti, CSS o `windows/bridge.template.txt`, esegui `node windows/build.mjs /percorso/Vencord` dalla radice del plugin. Usa esbuild dalle dipendenze di Vencord. Includi nel commit `windows/plugin.txt` e `windows/plugin.sha256`. Il checksum rileva danni accidentali e non autentica lo ZIP.
+
+Il file batch richiama `windows/setup.js` con il motore JScript di Windows. Il codice cerca un solo punto di inserimento prima dell’avvio del gestore dei plugin. La rimozione elimina il blocco delimitato dai marcatori. Mantieni il file di configurazione compatibile con JScript classico.
+
+Le prove sui file pubblicati di Vencord 1.15.22 e Orion v4.11.7 hanno verificato la sintassi dopo la modifica, la reinstallazione e il ripristino byte per byte. I test Node simulano i servizi Windows. Chiusura e riapertura di Discord su Windows reale restano da verificare.
 
 ### Verifica manuale
 

@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: MIT
+// Windows Script Host (classic JScript). This helper works offline.
+// It treats the installed renderer as text and never executes it.
+var begin = "/* NotificationInbox:begin:v1 */";
+var end = "/* NotificationInbox:end:v1 */";
+var flavors = ["Discord", "DiscordCanary", "DiscordPTB"];
+
+function check(ok, message) {
+    if (!ok) throw new Error(message);
+}
+
+function unique(text, pattern, label) {
+    var match = pattern.exec(text);
+    check(match && !pattern.exec(text), "Unsupported or ambiguous Vencord " + label + ". No patch applied.");
+    return match[1];
+}
+
+function withoutPlugin(text) {
+    var i = text.indexOf(begin), j = text.indexOf(end);
+    if (i < 0 && j < 0) return text;
+    check(i >= 0 && j > i && text.lastIndexOf(begin) === i && text.lastIndexOf(end) === j,
+        "Damaged NotificationInbox markers. Keep the current files and check your backup.");
+    var block = text.substring(i, j);
+    check(block.indexOf("// NotificationInbox for Vencord.") >= 0 &&
+          block.indexOf("vc.Plugins.plugins[plugin.name] = plugin;") >= 0,
+          "Unrecognized NotificationInbox block. Refusing to remove it.");
+    return text.substring(0, i) + text.substring(j + end.length);
+}
+
+function prepare(text, payload, uninstall) {
+    check(text.indexOf("// Vencord ") === 0 && text.indexOf("var Vencord=") >= 0,
+        "This renderer is not a supported Vencord desktop build.");
+    var base = withoutPlugin(text);
+    if (uninstall) return base;
+    check(!/name:\s*["']NotificationInbox["']/.test(base),
+        "NotificationInbox is already built into this Vencord installation.");
+    var root = unique(base, /\(([\w$]+),\{Api:\(\)=>[\w$]+,Components:\(\)=>/g, "API");
+    var meta = unique(base, /(?:,|var )([\w$]+)=\{\[[\w$]+\.name\]:\{folderName:"_api\//g, "plugin list");
+    var init = unique(base, /\binitPluginManager:\(\)=>([\w$]+),/g, "startup");
+    var start = unique(base, /\bstartAllPlugins:\(\)=>([\w$]+),/g, "plugin manager");
+    var required = ["ServerListAPI", "Common:()=>", "Modal:()=>", "openModal:()=>",
+        "definePluginSettings:()=>", "DataStore:()=>", "styleMap:()=>", "ErrorBoundary:()=>",
+        "addServerListElement:()=>", "NavigationRouter:()=>", "userPlugin:"];
+    for (var n = 0; n < required.length; n++) {
+        check(base.indexOf(required[n]) >= 0, "Incompatible Vencord build. Missing " + required[n]);
+    }
+    var marker = "}" + init + "();";
+    var pos = base.lastIndexOf(marker);
+    check(pos > base.length - 8192 && pos >= 0 && base.indexOf(marker) === pos &&
+          base.substring(pos, pos + 128).indexOf(start + '("Init")') >= 0,
+          "Cannot identify the Vencord startup sequence. No changes made.");
+    check(payload.indexOf("__NI_VENCORD__, __NI_METADATA__") >= 0, "Incomplete plugin bundle.");
+    var body = payload.split("__NI_VENCORD__").join(root).split("__NI_METADATA__").join(meta);
+    var result = base.substring(0, pos + 1) + begin + body + end + base.substring(pos + 1);
+    check(withoutPlugin(result) === base, "The original renderer could not be preserved.");
+    return result;
+}
+
+function orderVersions(a, b) {
+    var av = a.split("."), bv = b.split(".");
+    for (var i = 0; i < Math.max(av.length, bv.length); i++) {
+        var d = Number(bv[i] || 0) - Number(av[i] || 0);
+        if (d) return d;
+    }
+    return 0;
+}
+
+function pointsTo(text, target) {
+    var path = target.replace(/\\/g, "\\\\").replace(/&/g, "\\u0026");
+    return text.toLowerCase().indexOf('require("' + path.toLowerCase() + '")') >= 0;
+}
+
+// app.asar starts with a binary header containing NULs. Inspect the small
+// Vencord loader as bytes rather than reading a Discord archive as text.
+function readLoader(path) {
+    var stream = new ActiveXObject("ADODB.Stream");
+    stream.Type = 1;
+    stream.Open();
+    try {
+        stream.LoadFromFile(path);
+        var bytes = new VBArray(stream.Read()).toArray();
+        var result = "";
+        for (var k = 0; k < bytes.length; k++) result += String.fromCharCode(bytes[k]);
+        return result;
+    } finally { stream.Close(); }
+}
+
+function readText(path) {
+    var stream = new ActiveXObject("ADODB.Stream");
+    stream.Type = 2;
+    stream.Charset = "utf-8";
+    stream.Open();
+    try {
+        stream.LoadFromFile(path);
+        return stream.ReadText(-1);
+    } finally { stream.Close(); }
+}
+
+function writeNew(path, text) {
+    var utf = new ActiveXObject("ADODB.Stream"), file = new ActiveXObject("ADODB.Stream");
+    utf.Type = 2;
+    utf.Charset = "utf-8";
+    utf.Open();
+    file.Type = 1;
+    file.Open();
+    try {
+        utf.WriteText(text);
+        utf.Position = 0;
+        utf.Type = 1;
+        utf.Position = 3; // Exclude the BOM added by ADODB.Stream.
+        utf.CopyTo(file);
+        file.SaveToFile(path, 1); // Fail if the destination already exists.
+    } finally { file.Close(); utf.Close(); }
+}
+
+function windowsMain(action) {
+    check(action === "install" || action === "uninstall", "Use INSTALL.cmd or UNINSTALL.cmd.");
+    var fs = new ActiveXObject("Scripting.FileSystemObject");
+    var shell = new ActiveXObject("WScript.Shell"), env = shell.Environment("PROCESS");
+    var root = env("APPDATA") + "\\Vencord", dist = root + "\\dist";
+    var local = env("LOCALAPPDATA"), sys = env("SystemRoot") + "\\System32";
+    var live = dist + "\\renderer.js", remove = action === "uninstall";
+    var archive = root + "\\dist.notificationInbox-backup";
+    var files = ["renderer.js", "renderer.css", "patcher.js", "preload.js"];
+    var i, name;
+
+    function regular(path) {
+        return fs.FileExists(path) && fs.GetFile(path).Size > 0 && !(fs.GetFile(path).Attributes & 1024);
+    }
+
+    function folder(path) {
+        check(fs.FolderExists(path) && !(fs.GetFolder(path).Attributes & 1024),
+            "Missing folder or unsupported directory link: " + path);
+    }
+
+    folder(root);
+    folder(dist);
+    for (i = 0; i < files.length; i++) check(regular(dist + "\\" + files[i]), "Missing or linked Vencord file: " + files[i]);
+    check(fs.GetFile(live).Size < 16777216, "Unexpected renderer size.");
+    var original = readText(live);
+    var next = prepare(original, remove ? "" : readText(fs.GetAbsolutePathName("windows\\plugin.txt")), remove);
+    if (original.indexOf("OrionQuests") >= 0) WScript.Echo("       OrionQuests detected. Keeping the current build.");
+    if (original === next) {
+        WScript.Echo(remove ? "       Already removed." : "       Already installed. No restart needed.");
+        return;
+    }
+
+    var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
+    function processes() {
+        var proc = new Enumerator(wmi.ExecQuery("SELECT Name, ProcessId, ExecutablePath FROM Win32_Process WHERE " +
+            "Name='Discord.exe' OR Name='DiscordCanary.exe' OR Name='DiscordPTB.exe' OR Name='Update.exe'"));
+        var result = [];
+        for (; !proc.atEnd(); proc.moveNext()) {
+            var item = proc.item();
+            var location = String(item.ExecutablePath || "");
+            var exe = location.toLowerCase();
+            for (var k = 0; k < flavors.length; k++) {
+                var client = flavors[k], base = (local + "\\" + client + "\\").toLowerCase();
+                if (exe === base + "update.exe") throw new Error(client + " is updating. Wait until it finishes and retry.");
+                if (String(item.Name).toLowerCase() !== client.toLowerCase() + ".exe") continue;
+                check(exe.indexOf(base + "app-") === 0, "Unknown running " + client + " location. Close it and retry.");
+                result.push({ name: client, pid: Number(item.ProcessId), path: location });
+            }
+        }
+        return result;
+    }
+
+    function linked(app) {
+        var asar = app + "\\resources\\app.asar";
+        return regular(asar) && fs.GetFile(asar).Size < 65536 && pointsTo(readLoader(asar), unescape(encodeURIComponent(dist + "\\patcher.js")));
+    }
+
+    function newest(path) {
+        var versions = [];
+        for (var sub = new Enumerator(fs.GetFolder(path).SubFolders); !sub.atEnd(); sub.moveNext()) {
+            var match = /^app-(\d+(?:\.\d+)*)$/i.exec(sub.item().Name);
+            if (match) versions.push(match[1]);
+        }
+        return versions.length ? path + "\\app-" + versions.sort(orderVersions)[0] : "";
+    }
+
+    var running = processes(), launch = [], available = [];
+    for (i = 0; i < flavors.length; i++) {
+        name = flavors[i];
+        var dir = local + "\\" + name;
+        if (!regular(dir + "\\Update.exe")) continue;
+        var app = newest(dir);
+        if (app && regular(app + "\\" + name + ".exe") && linked(app)) available.push(name);
+    }
+    check(available.length, "No supported Discord installation uses " + dist + ". Check your Vencord setup.");
+    for (i = 0; i < running.length; i++) {
+        name = running[i].name;
+        check(("," + available.join(",") + ",").indexOf("," + name + ",") >= 0 &&
+              linked(fs.GetParentFolderName(running[i].path)), name + " is using another install. Close it and retry.");
+    }
+    if (!running.length) {
+        check(available.length === 1, "Multiple Discord versions found. Open the one to restart, then retry.");
+        launch.push(available[0]);
+    }
+
+    WScript.Echo(" [2/5] Preparing the new file and verifying the backup...");
+    if (!fs.FolderExists(archive)) fs.CreateFolder(archive);
+    folder(archive);
+    var slot = "copy-" + new Date().getTime() + "-" + Math.floor(Math.random() * 100000);
+    var work = archive + "\\" + slot;
+    fs.CreateFolder(work);
+    var backup = work + "\\renderer.js", staged = work + "\\new.tmp";
+    fs.CopyFile(live, backup, false);
+    check(fs.GetFile(live).Size === fs.GetFile(backup).Size && readText(backup) === original, "Backup verification failed.");
+    WScript.Echo("       Backup: " + backup);
+    writeNew(staged, next);
+    check(readText(staged) === next, "Staging verification failed.");
+    shell.CurrentDirectory = root;
+
+    function swap(file) {
+        // Only fixed relative paths and a locally generated numeric ID enter cmd.
+        var cmd = '"' + sys + '\\cmd.exe" /d /c move /y dist.notificationInbox-backup\\' +
+            slot + '\\' + file + ' dist\\renderer.js';
+        check(shell.Run(cmd, 0, true) === 0, "Windows could not replace renderer.js.");
+    }
+
+    var reopen = true, replaced = false;
+    try {
+        WScript.Echo(" [3/5] Closing verified Discord clients...");
+        for (i = 0; i < running.length; i++) {
+            var p = running[i];
+            if (("," + launch.join(",") + ",").indexOf("," + p.name + ",") < 0) launch.push(p.name);
+            // Match both the recorded PID and image. A child may exit with its parent.
+            shell.Run('"' + sys + '\\taskkill.exe" /F /PID ' + p.pid + ' /FI "IMAGENAME eq ' + p.name + '.exe"', 0, true);
+        }
+        if (running.length) WScript.Sleep(1500);
+        check(!processes().length, "Discord is still running. No files replaced.");
+        check(readText(live) === original, "Vencord changed during setup. Please try again.");
+        WScript.Echo(" [4/5] Applying " + action + " and reopening Discord...");
+        swap("new.tmp");
+        replaced = true;
+        check(readText(live) === next, "Installed file verification failed.");
+    } catch (error) {
+        if (replaced || !fs.FileExists(live)) {
+            reopen = false;
+            WScript.Echo("       Restoring the previous renderer...");
+            fs.CopyFile(backup, work + "\\restore.tmp", false);
+            swap("restore.tmp");
+            check(readText(live) === original, "Recovery failed. Restore manually from " + backup);
+            reopen = true;
+        }
+        throw error;
+    } finally {
+        if (reopen) {
+            for (i = 0; i < launch.length; i++) {
+                name = launch[i];
+                try {
+                    var path = local + "\\" + name + "\\Update.exe";
+                    if (!regular(path)) throw new Error("Missing launcher");
+                    shell.Run('"' + path + '" --processStart ' + name + '.exe', 1, false);
+                } catch (launchError) {
+                    WScript.Echo("       Could not restart " + name + ". Open it manually.");
+                }
+            }
+        }
+    }
+}
+
+if (typeof WScript !== "undefined") {
+    try { windowsMain(WScript.Arguments(0)); }
+    catch (error) {
+        WScript.Echo(" ERROR: " + (error.description || error.message || String(error)));
+        WScript.Quit(1);
+    }
+} else if (typeof module !== "undefined") {
+    module.exports = { prepare: prepare, orderVersions: orderVersions, pointsTo: pointsTo, windowsMain: windowsMain };
+}

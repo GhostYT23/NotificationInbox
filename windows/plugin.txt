@@ -1,0 +1,512 @@
+// NotificationInbox for Vencord. Generated from the MIT-licensed plugin sources.
+(function (vc, metadata) {
+    "use strict";
+    try {
+        if (vc.Plugins.plugins.NotificationInbox) return;
+        const module = { exports: {} };
+        const require = name => {
+            switch (name) {
+                case "@api/DataStore": return vc.Api.DataStore;
+                case "@api/Settings": return vc.Api.Settings;
+                case "@api/ServerList": return { ...vc.Api.ServerList, ServerListRenderPosition: { Above: 0 } };
+                case "@webpack/common": return vc.Webpack.Common;
+                case "@components/ErrorBoundary": return { __esModule: true, default: vc.Components.ErrorBoundary };
+                case "@utils/types": return {
+                    __esModule: true, default: plugin => plugin,
+                    OptionType: { BOOLEAN: 3, SELECT: 4 }
+                };
+                default: throw new Error("Unsupported Vencord module " + name);
+            }
+        };
+        var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+// index.tsx
+var index_exports = {};
+__export(index_exports, {
+  default: () => index_default
+});
+module.exports = __toCommonJS(index_exports);
+var import_ServerList = require("@api/ServerList");
+var import_ErrorBoundary = __toESM(require("@components/ErrorBoundary"));
+var import_types2 = __toESM(require("@utils/types"));
+var import_common3 = require("@webpack/common");
+
+// capture.ts
+var import_Settings = require("@api/Settings");
+var import_types = require("@utils/types");
+var import_common2 = require("@webpack/common");
+
+// history.ts
+var DataStore = __toESM(require("@api/DataStore"));
+var import_common = require("@webpack/common");
+var limit = 500;
+var listeners = /* @__PURE__ */ new Set();
+var state = { account: "", items: [], loading: false, error: false };
+var generation = 0;
+var writes = Promise.resolve();
+function publish(change) {
+  state = { ...state, ...change };
+  for (const listener of listeners) listener();
+}
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+function useHistory() {
+  return import_common.React.useSyncExternalStore(subscribe, () => state);
+}
+function storageKey(account) {
+  return "NotificationInbox:v1:" + account;
+}
+function merge(recent, old = []) {
+  const ids = new Set(recent.map((e) => e.key));
+  return [...recent, ...old.filter((e) => !ids.has(e.key))].slice(0, limit);
+}
+function save(leaving = false) {
+  const { account, items, loading } = state;
+  if (!account || loading && !leaving) return;
+  const token = generation;
+  writes = writes.then(async () => {
+    try {
+      if (loading) {
+        await DataStore.update(storageKey(account), (old) => merge(items, old));
+      } else {
+        await DataStore.set(storageKey(account), items);
+      }
+      if (token === generation && state.error) publish({ error: false });
+    } catch {
+      if (token === generation) publish({ error: true });
+    }
+  });
+}
+async function activate(account) {
+  if (account === state.account) return;
+  if (state.loading && state.items.length) save(true);
+  const token = ++generation;
+  publish({ account, loading: !!account, items: [], error: false });
+  if (!account) return;
+  try {
+    await writes;
+    const old = await DataStore.get(storageKey(account)) ?? [];
+    if (token !== generation) return;
+    const pending = state.items;
+    publish({ items: merge(pending, old), loading: false });
+    if (pending.length) save();
+  } catch {
+    if (token === generation) publish({ error: true, loading: false });
+  }
+}
+function add(entry) {
+  if (!state.account || state.items.some((e) => e.key === entry.key)) return;
+  publish({ items: [entry, ...state.items.slice(0, limit - 1)] });
+  save();
+}
+function markRead(key) {
+  publish({ items: state.items.map((e) => !e.read && (!key || e.key === key) ? { ...e, read: true } : e) });
+  save();
+}
+function clearHistory() {
+  publish({ items: [] });
+  save();
+}
+
+// i18n.ts
+var en = {
+  locale: "en-US",
+  description: "See where each notification came from. Click the bell or press Alt + Shift + N.",
+  language: "Language",
+  languageHelp: "Choose the language for the inbox. Messages keep their original text.",
+  previews: "Notification previews",
+  previewHelp: "Save up to 180 characters per new notification on this device. Clear the inbox to remove existing previews.",
+  inbox: "Notification inbox",
+  shortcut: "Alt + Shift + N",
+  unread: "unread",
+  order: "Newest first",
+  search: "Search notifications",
+  placeholder: "Search people, servers or messages",
+  unreadOnly: "Unread only",
+  storageError: "Couldn\u2019t access local storage. Some notifications may be missing.",
+  navigationError: "Discord couldn\u2019t open this notification. Try the # button to open the chat.",
+  loading: "Loading\u2026",
+  empty: "New notifications will appear here.",
+  noResults: "No matching notifications.",
+  caughtUp: "You\u2019re all caught up.",
+  openChat: "Open chat only",
+  confirm: "Delete all local notifications for this account?",
+  cancel: "Cancel",
+  deleteAll: "Delete all",
+  markRead: "Mark all as read",
+  clear: "Clear inbox",
+  labels: {
+    message: "Message",
+    attachment: "Attachment",
+    sticker: "Sticker",
+    call: "Incoming call",
+    reaction: "Reaction",
+    reminder: "Reminder",
+    thread: "New thread",
+    stage: "Stage is live",
+    invite: "Invitation to speak",
+    activity: "Activity",
+    notification: "Notification",
+    event: "Event started",
+    friends: "Friends",
+    group: "Group"
+  }
+};
+var it = {
+  locale: "it-IT",
+  description: "Scopri da dove arriva ogni notifica. Clicca la campanella o premi Alt + Maiusc + N.",
+  language: "Lingua",
+  languageHelp: "Scegli la lingua dell\u2019inbox. I messaggi mantengono il testo originale.",
+  previews: "Anteprime delle notifiche",
+  previewHelp: "Salva sul dispositivo fino a 180 caratteri per ogni nuovo avviso. Svuota l\u2019inbox per eliminare le anteprime precedenti.",
+  inbox: "Inbox notifiche",
+  shortcut: "Alt + Maiusc + N",
+  unread: "da leggere",
+  order: "Pi\xF9 recenti in alto",
+  search: "Cerca nelle notifiche",
+  placeholder: "Cerca persona, server o messaggio",
+  unreadOnly: "Solo da leggere",
+  storageError: "Problema con l\u2019archivio locale. La cronologia potrebbe essere incompleta.",
+  navigationError: "Discord non ha aperto la notifica. Prova il pulsante # per aprire la chat.",
+  loading: "Caricamento\u2026",
+  empty: "Le nuove notifiche compariranno qui.",
+  noResults: "Nessun risultato.",
+  caughtUp: "Hai letto tutto.",
+  openChat: "Apri solo la chat",
+  confirm: "Eliminare tutte le notifiche locali di questo account?",
+  cancel: "Annulla",
+  deleteAll: "Elimina tutto",
+  markRead: "Segna tutte come lette",
+  clear: "Svuota inbox",
+  labels: {
+    message: "Messaggio",
+    attachment: "Allegato",
+    sticker: "Adesivo",
+    call: "Chiamata in arrivo",
+    reaction: "Reazione",
+    reminder: "Promemoria",
+    thread: "Nuova discussione",
+    stage: "Palco in diretta",
+    invite: "Invito a parlare",
+    activity: "Attivit\xE0",
+    notification: "Notifica",
+    event: "Evento iniziato",
+    friends: "Amici",
+    group: "Gruppo"
+  }
+};
+function strings(language) {
+  return language === "it" ? it : en;
+}
+function localize(entry, labels) {
+  const titleKey = entry.titleKey ?? (entry.key.startsWith("call:") ? "call" : void 0);
+  return {
+    ...entry,
+    title: titleKey ? labels[titleKey] : entry.title,
+    preview: entry.previewKey ? labels[entry.previewKey] : entry.preview,
+    source: entry.sourceKey ? labels[entry.sourceKey] : entry.source
+  };
+}
+
+// capture.ts
+function currentStrings() {
+  return strings(settings.pluginName ? settings.store.language : "en");
+}
+var settings = (0, import_Settings.definePluginSettings)({
+  language: {
+    type: import_types.OptionType.SELECT,
+    get displayName() {
+      return currentStrings().language;
+    },
+    get description() {
+      return currentStrings().languageHelp;
+    },
+    options: [
+      { label: "English", value: "en", default: true },
+      { label: "Italiano", value: "it" }
+    ]
+  },
+  previews: {
+    type: import_types.OptionType.BOOLEAN,
+    get displayName() {
+      return currentStrings().previews;
+    },
+    get description() {
+      return currentStrings().previewHelp;
+    },
+    default: true
+  }
+});
+function snowflake(value) {
+  return typeof value === "string" && /^\d{1,20}$/.test(value) ? value : void 0;
+}
+function clean(value) {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 180) : "";
+}
+function userName(id) {
+  const user = id && import_common2.UserStore.getUser(id);
+  return user ? user.globalName || user.username : "";
+}
+function capture(event) {
+  try {
+    const account = import_common2.UserStore.getCurrentUser()?.id;
+    if (!account || !event) return;
+    const message = event.savedMessage?.message ?? event.message;
+    let channelId = message?.channel_id ?? event.channelId;
+    let guildId = message?.guild_id;
+    let messageId = message?.id;
+    let title;
+    let titleKey;
+    let previewKey;
+    let preview = event.body;
+    let key;
+    let friends = false;
+    switch (event.type) {
+      case "MESSAGE_CREATE":
+      case "RPC_NOTIFICATION_CREATE": {
+        if (!message || message.author?.id === account) return;
+        key = "message:" + message.id;
+        title = message.author?.global_name || userName(message.author?.id) || message.author?.username || event.title;
+        if (!title) titleKey = "message";
+        preview = preview || message.content;
+        if (!preview) previewKey = message.attachments?.length ? "attachment" : message.sticker_items?.length ? "sticker" : void 0;
+        break;
+      }
+      case "CALL_CREATE":
+      case "CALL_UPDATE":
+        if (event.ongoingRings?.[account] == null || !event.messageId) return;
+        key = "call:" + event.messageId;
+        titleKey = "call";
+        break;
+      case "REACTION_NOTIFICATION_SENT":
+        title = event.title;
+        if (!title) titleKey = "reaction";
+        break;
+      case "MESSAGE_REMINDER_DUE":
+        channelId ??= event.savedMessage?.saveData?.channelId;
+        titleKey = "reminder";
+        preview = message?.content;
+        break;
+      case "THREAD_CREATE":
+        channelId = event.channel?.id;
+        guildId = event.channel?.guild_id;
+        titleKey = "thread";
+        preview = event.channel?.name;
+        break;
+      case "STAGE_INSTANCE_UPDATE":
+        channelId = event.instance?.channel_id;
+        guildId = event.instance?.guild_id;
+        titleKey = "stage";
+        preview = event.instance?.topic;
+        break;
+      case "VOICE_STATE_UPDATES": {
+        const state2 = event.voiceStates?.find((v) => v.userId === account);
+        channelId = state2?.channelId;
+        guildId = state2?.guildId;
+        titleKey = "invite";
+        break;
+      }
+      case "ACTIVITY_START":
+        if (!event.userId) return;
+        channelId = import_common2.ChannelStore.getDMFromUserId(event.userId);
+        friends = !channelId;
+        title = userName(event.userId);
+        if (!title) titleKey = "activity";
+        preview = event.activity?.name;
+        break;
+      case "GENERIC_PUSH_NOTIFICATION_SENT":
+      case "NOTIFICATION_CREATE": {
+        const route = event.route ?? event.options?.fallbackDeepLink ?? "";
+        const match = route.match(/^(?:(?:https|discord):\/\/(?:canary\.|ptb\.)?discord\.com)?\/channels\/(\d+|@me)(?:\/(\d+))?(?:\/(\d+))?(?:[?#/]|$)/);
+        guildId = event.trackingProps?.guild_id ?? match?.[1];
+        channelId = event.trackingProps?.channel_id ?? match?.[2];
+        messageId = event.trackingProps?.message_id ?? match?.[3];
+        friends = !channelId && event.options?.isUserAvatar === true && !!snowflake(event.options.tag);
+        title = event.title;
+        if (!title) titleKey = "notification";
+        break;
+      }
+      default:
+        if (event.entity_type == null || !event.guild_id) return;
+        guildId = event.guild_id;
+        channelId = event.channel_id;
+        titleKey = "event";
+        preview = event.name;
+    }
+    channelId = snowflake(channelId);
+    const channel = channelId ? import_common2.ChannelStore.getChannel(channelId) : void 0;
+    guildId = snowflake(channel?.guild_id) ?? snowflake(guildId);
+    if (!channelId && !guildId && !friends) return;
+    const guild = guildId && import_common2.GuildStore.getGuild(guildId);
+    const group = channel?.type === 3;
+    const name = channel?.name || event.channel?.name;
+    const source = guildId ? [guild && guild.name || "Server " + guildId, channelId && "#" + (name || channelId)].filter(Boolean).join("  \u203A  ") : friends ? "" : group ? name || channel?.rawRecipients?.map((u) => u.username).join(", ") || "" : "DM \xB7 " + (userName(channel?.getRecipientId?.()) || message?.author?.username || channelId);
+    const sourceKey = source ? void 0 : friends ? "friends" : "group";
+    const { labels } = currentStrings();
+    const { previews } = settings.store;
+    void activate(account);
+    add({
+      key: key ?? crypto.randomUUID(),
+      time: Date.now(),
+      read: false,
+      guildId: guildId ?? "@me",
+      channelId,
+      messageId: snowflake(messageId),
+      titleKey,
+      sourceKey,
+      previewKey: previews ? previewKey : void 0,
+      source: sourceKey ? labels[sourceKey] : clean(source),
+      title: titleKey ? labels[titleKey] : clean(title),
+      preview: !previews ? "" : previewKey ? labels[previewKey] : clean(preview)
+    });
+  } catch (error) {
+    console.warn("[NotificationInbox] Could not save notification", error);
+  }
+}
+
+// index.tsx
+var modalKey = "vc-notification-inbox";
+var timestampOptions = { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" };
+function useStrings() {
+  return strings(settings.use(["language"]).language);
+}
+function openInbox() {
+  if (!import_common3.UserStore.getCurrentUser()) return;
+  (0, import_common3.openModal)((props) => /* @__PURE__ */ vc.Webpack.Common.React.createElement(Inbox, { ...props }), { modalKey });
+}
+function shortcut(e) {
+  if (e.repeat || e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || !e.altKey || !e.shiftKey || e.code !== "KeyN") return;
+  e.preventDefault();
+  openInbox();
+}
+var InboxButton = import_ErrorBoundary.default.wrap(() => {
+  const t = useStrings();
+  const { items } = useHistory();
+  const count = items.filter((e) => !e.read).length;
+  return /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-anchor" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-bell", "aria-label": `${t.inbox}, ${count} ${t.unread}`, title: `${t.inbox} \xB7 ${t.shortcut}`, onClick: openInbox }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("svg", { width: "23", height: "23", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("path", { d: "M5 10a7 7 0 1 1 14 0c0 3 1 5 2 7H3c1-2 2-4 2-7ZM10 20a2.5 2.5 0 0 0 4 0" })), count > 0 && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, count > 99 ? "99+" : count)));
+}, { noop: true });
+var Inbox = import_ErrorBoundary.default.wrap((props) => {
+  const t = useStrings();
+  const stamp = import_common3.React.useMemo(() => new Intl.DateTimeFormat(t.locale, timestampOptions), [t]);
+  const history = useHistory();
+  const { loading, error, account } = history;
+  const items = import_common3.React.useMemo(() => history.items.map((e) => localize(e, t.labels)), [history.items, t]);
+  const [query, setQuery] = (0, import_common3.useState)("");
+  const [unread, setUnread] = (0, import_common3.useState)(false);
+  const [confirm, setConfirm] = (0, import_common3.useState)(false);
+  const [failed, setFailed] = (0, import_common3.useState)(false);
+  const needle = query.trim().toLowerCase();
+  const filtered = items.filter((e) => (!unread || !e.read) && (!needle || [e.title, e.source, e.preview].some((s) => s.toLowerCase().includes(needle))));
+  const count = items.filter((e) => !e.read).length;
+  function go(entry, channelOnly = false) {
+    if (account !== import_common3.UserStore.getCurrentUser()?.id) return;
+    const { guildId, channelId, messageId } = entry;
+    try {
+      if (channelId) {
+        const suffix = !channelOnly && messageId ? "/" + messageId : "";
+        import_common3.NavigationRouter.transitionTo(`/channels/${guildId}/${channelId}${suffix}`);
+      } else {
+        import_common3.NavigationRouter.transitionToGuild(guildId);
+      }
+      markRead(entry.key);
+      props.onClose();
+    } catch {
+      setFailed(true);
+    }
+  }
+  return /* @__PURE__ */ vc.Webpack.Common.React.createElement(import_common3.Modal, { ...props, size: "lg", title: t.inbox, subtitle: `${count} ${t.unread} \xB7 ${t.order}` }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni", lang: t.locale }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("input", { type: "search", "aria-label": t.search, placeholder: t.placeholder, value: query, onChange: (e) => setQuery(e.target.value) }), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", "aria-pressed": unread, onClick: () => setUnread(!unread) }, t.unreadOnly)), error && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.storageError), failed && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { role: "alert" }, t.navigationError), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-list" }, !filtered.length && /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-empty" }, loading ? t.loading : !items.length ? t.empty : needle ? t.noResults : t.caughtUp), filtered.map((e) => /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { key: e.key, className: "vc-ni-row", "data-new": !e.read }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-entry", onClick: () => go(e) }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-line" }, /* @__PURE__ */ vc.Webpack.Common.React.createElement("strong", { dir: "auto" }, e.title), /* @__PURE__ */ vc.Webpack.Common.React.createElement("time", { title: new Date(e.time).toLocaleString(t.locale) }, stamp.format(e.time))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-source", dir: "auto" }, e.source), e.preview && /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", { className: "vc-ni-preview", dir: "auto" }, e.preview)), e.messageId && /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-channel", title: t.openChat, "aria-label": `${t.openChat} \xB7 ${e.source}`, onClick: () => go(e, true) }, "#")))), /* @__PURE__ */ vc.Webpack.Common.React.createElement("div", { className: "vc-ni-tools vc-ni-footer" }, confirm ? /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("span", null, t.confirm), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", onClick: () => setConfirm(false) }, t.cancel), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", className: "vc-ni-danger", onClick: () => {
+    clearHistory();
+    setConfirm(false);
+  } }, t.deleteAll)) : /* @__PURE__ */ vc.Webpack.Common.React.createElement(vc.Webpack.Common.React.Fragment, null, /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !count || loading, onClick: () => markRead() }, t.markRead), /* @__PURE__ */ vc.Webpack.Common.React.createElement("button", { type: "button", disabled: !items.length || loading, onClick: () => setConfirm(true) }, t.clear)))));
+}, { noop: false });
+function syncAccount() {
+  void activate(import_common3.UserStore.getCurrentUser()?.id ?? "");
+}
+var index_default = (0, import_types2.default)({
+  name: "NotificationInbox",
+  get description() {
+    return currentStrings().description;
+  },
+  authors: [{ name: "GhostYT23", id: 0n }],
+  tags: ["Notifications"],
+  dependencies: ["ServerListAPI"],
+  settings,
+  patches: [{
+    find: '"NotificationStore"',
+    replacement: [
+      {
+        // The selected chat can play its own sound without sending an RPC notification.
+        match: /(\i\.\i)(?=\.playNotificationSound\("message3")/,
+        replace: "($self.capture(arguments[0]),$1)"
+      },
+      {
+        // Observe events only after Discord's filters. Keep the receiver and arguments intact.
+        match: /(\i\.\i)(?=\.showNotification\()/g,
+        replace: "($self.capture(arguments[0]),$1)"
+      }
+    ]
+  }],
+  capture,
+  flux: {
+    RPC_NOTIFICATION_CREATE: capture,
+    CALL_CREATE: capture,
+    CALL_UPDATE: capture,
+    CONNECTION_OPEN: syncAccount,
+    LOGOUT() {
+      void activate("");
+      (0, import_common3.closeModal)(modalKey);
+    }
+  },
+  start() {
+    syncAccount();
+    (0, import_ServerList.addServerListElement)(import_ServerList.ServerListRenderPosition.Above, InboxButton);
+    document.addEventListener("keydown", shortcut);
+  },
+  stop() {
+    document.removeEventListener("keydown", shortcut);
+    (0, import_ServerList.removeServerListElement)(import_ServerList.ServerListRenderPosition.Above, InboxButton);
+    (0, import_common3.closeModal)(modalKey);
+    void activate("");
+  }
+});
+
+        const plugin = module.exports.default;
+        plugin.enabledByDefault = true;
+        plugin.managedStyle = "notificationInbox.local.css";
+        vc.Api.Styles.styleMap.set(plugin.managedStyle, {
+            name: plugin.managedStyle, source: "/* style.css */\n.vc-ni-anchor {\n  display: flex;\n  justify-content: center;\n  margin: 4px 0;\n}\n.vc-ni-bell,\n.vc-ni button {\n  cursor: pointer;\n  font: inherit;\n  color: inherit;\n  background: transparent;\n  border: 0;\n}\n.vc-ni-bell {\n  display: grid;\n  place-items: center;\n  position: relative;\n  width: 40px;\n  height: 40px;\n  border-radius: 13px;\n  color: var(--interactive-icon-default, #b5bac1);\n  background: var(--background-surface-high, #303138);\n}\n.vc-ni-bell:hover,\n.vc-ni-tools button[aria-pressed=true] {\n  background: var(--brand-500, #5865f2);\n  color: white;\n}\n.vc-ni-bell span {\n  position: absolute;\n  bottom: -3px;\n  right: -4px;\n  border-radius: 12px;\n  min-width: 12px;\n  padding: 1px 4px;\n  border: 2px solid var(--background-base-lowest, #17181b);\n  font-size: 11px;\n  font-weight: 700;\n  line-height: 16px;\n  background: var(--status-danger, #da373c);\n  color: white;\n}\n.vc-ni {\n  --ni-ink: var(--text-default, var(--text-normal, #eee));\n  --ni-faint: var(--text-muted, #aaa);\n  --ni-line: color-mix(in srgb, var(--ni-ink) 11%, transparent);\n  --ni-fill: color-mix(in srgb, var(--ni-ink) 6%, transparent);\n  font-size: 14px;\n  line-height: 1.4;\n  color: var(--ni-ink);\n}\n.vc-ni-tools {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding-bottom: 12px;\n}\n.vc-ni-tools input,\n.vc-ni-tools button {\n  padding: 8px 12px;\n  background: var(--ni-fill);\n  font-weight: 500;\n  border-radius: 8px;\n}\n.vc-ni-tools input {\n  flex: 1;\n  min-width: 140px;\n  color: inherit;\n  border: 1px solid var(--ni-line);\n  font: inherit;\n}\n.vc-ni-tools input::placeholder {\n  color: var(--ni-faint);\n}\n.vc-ni button:focus-visible,\n.vc-ni input:focus-visible,\n.vc-ni-bell:focus-visible {\n  outline: 2px solid var(--focus-primary, #68bcff);\n  outline-offset: -2px;\n}\n.vc-ni-list {\n  overflow: auto;\n  max-height: min(52vh, 550px);\n  scrollbar-width: thin;\n  border-block: 1px solid var(--ni-line);\n}\n.vc-ni-empty {\n  padding: 44px 10px;\n  color: var(--ni-faint);\n  text-align: center;\n}\n.vc-ni-row {\n  display: flex;\n  align-items: center;\n  position: relative;\n}\n.vc-ni-row + .vc-ni-row {\n  border-top: 1px solid var(--ni-line);\n}\n.vc-ni-row[data-new=true]::before {\n  content: \"\";\n  position: absolute;\n  inset: 20px auto auto 3px;\n  width: 8px;\n  height: 8px;\n  border-radius: 50%;\n  background: var(--brand-400, #8790ff);\n  pointer-events: none;\n}\n.vc-ni-row:hover,\n.vc-ni-tools button:enabled:hover,\n.vc-ni-channel:hover {\n  background-color: var(--ni-line);\n}\n.vc-ni .vc-ni-entry {\n  display: grid;\n  flex: 1;\n  min-width: 0;\n  grid-template-columns: minmax(0, 1fr);\n  gap: 2px;\n  padding: 14px 10px 14px 21px;\n  text-align: left;\n}\n.vc-ni-line {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 10px;\n}\n.vc-ni-line strong,\n.vc-ni-source,\n.vc-ni-preview {\n  overflow: hidden;\n  white-space: nowrap;\n  text-overflow: ellipsis;\n}\n.vc-ni-line strong {\n  font-weight: 650;\n  font-size: 15px;\n}\n.vc-ni-line time {\n  font-size: 12px;\n  font-variant-numeric: tabular-nums;\n  flex-shrink: 0;\n  color: var(--ni-faint);\n}\n.vc-ni-source {\n  color: var(--text-link, #64bfff);\n  font-size: 13px;\n}\n.vc-ni .vc-ni-channel {\n  width: 32px;\n  height: 32px;\n  margin-right: 6px;\n  border-radius: 8px;\n  font-size: 20px;\n  color: var(--ni-faint);\n}\n.vc-ni-footer {\n  justify-content: space-between;\n  padding: 12px 0 0;\n}\n.vc-ni button:disabled {\n  opacity: 0.5;\n  cursor: default;\n}\n.vc-ni [role=alert],\n.vc-ni .vc-ni-danger {\n  color: var(--text-danger, #ff8185);\n}\n", classNames: {}, dom: null
+        });
+        metadata[plugin.name] = { folderName: "src/userplugins/notificationInbox", userPlugin: true };
+        vc.Plugins.plugins[plugin.name] = plugin;
+    } catch (error) {
+        console.error("[NotificationInbox] Registration failed", error);
+    }
+})(__NI_VENCORD__, __NI_METADATA__);

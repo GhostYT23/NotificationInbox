@@ -1,6 +1,6 @@
 # NotificationInbox
 
-**[Scarica v1.1.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.1.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [MIT](../LICENSE)
+**[Scarica v1.2.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [MIT](../LICENSE)
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
 
@@ -14,9 +14,21 @@ NotificationInbox è un plugin indipendente per [Vencord](https://github.com/Ven
 
 ## Installazione
 
-**Serve una build da sorgente di Vencord.** L’installer standard di Vencord non carica direttamente i file TypeScript. Le istruzioni seguenti si riferiscono a Discord desktop. Le modifiche al client possono violare i [termini di Discord](https://discord.com/terms).
+### Windows con Vencord o Orion già installato
 
-### Se compili già Vencord
+1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
+2. **Termina le chiamate e salva il lavoro.** Fai doppio clic su **`INSTALL.cmd`**. Lo script forza la chiusura di Discord e lo riapre. Non servono PowerShell, Git, Node.js o privilegi di amministratore.
+3. Premi **Alt + Maiusc + N** in Discord. Se avevi disattivato il plugin, riattivalo nelle impostazioni di Vencord e riavvia Discord.
+
+Lo script usa Windows Script Host. Prima di chiudere Discord controlla il pacchetto e il collegamento a `%APPDATA%\Vencord\dist`, prepara il nuovo file e verifica il backup. Modifica solo `renderer.js` nella build esistente. Conserva Orion, `dist.orion-backup`, temi e impostazioni. Ogni modifica crea una copia separata in `%APPDATA%\Vencord\dist.notificationInbox-backup\copy-…\renderer.js`.
+
+Sono supportate le installazioni riconosciute di Discord Stable, PTB e Canary in `%LOCALAPPDATA%`. Lo script riapre le versioni che erano in esecuzione. Se sono tutte chiuse e ne trova una sola compatibile, la avvia. Se ne trova diverse, apri prima quella che usi. Se un aggiornamento è in corso, attendi e riprova. Per una build non riconosciuta o se Windows Script Host è disabilitato, usa i sorgenti.
+
+### Compilazione dai sorgenti
+
+Alternativa per Windows, macOS e Linux. Usa un solo metodo. Le modifiche al client possono violare i [termini di Discord](https://discord.com/terms).
+
+#### Se compili già Vencord
 
 Dalla cartella principale di Vencord esegui questi comandi una sola volta per installare il plugin.
 
@@ -27,7 +39,7 @@ pnpm build --dev
 
 Se hai già collegato Discord a questa copia dei sorgenti, passa all’[attivazione](#attivazione). Se è il primo collegamento, chiudi Discord anche dall’area di notifica ed esegui `pnpm inject`.
 
-### Se usi Vencord standard
+#### Per compilare Vencord per la prima volta
 
 Installa [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/) 22 o successivo e [pnpm](https://pnpm.io/installation). Apri un terminale nella cartella in cui vuoi conservare Vencord.
 
@@ -41,11 +53,11 @@ pnpm build --dev
 
 Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Seleziona la tua installazione di Discord. Conserva la cartella Vencord nella stessa posizione perché il client usa la build locale.
 
-### Se hai scaricato lo ZIP
+#### Usare lo ZIP per compilare il plugin
 
-Lo [ZIP della release v1.1.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.1.0.zip) contiene la cartella `NotificationInbox-1.1.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+Lo [ZIP della release v1.2.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.2.0.zip) contiene la cartella `NotificationInbox-1.2.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
 
-### Attivazione
+#### Attivazione
 
 1. Riapri Discord e vai in **Impostazioni utente → Vencord → Plugin**.
 2. Cerca **NotificationInbox**, attivalo e riavvia Discord per applicare le patch.
@@ -79,6 +91,10 @@ Le anteprime possono restare visibili dopo la cancellazione del messaggio origin
 
 ## Aggiornamento e rimozione
 
+**Script Windows.** Esegui `INSTALL.cmd` della nuova release per aggiornare il plugin. Ripeti il passaggio se un aggiornamento di Orion o Vencord sostituisce il file. Se il plugin è già aggiornato, Discord resta aperto. Per rimuovere soltanto il plugin fai doppio clic su `UNINSTALL.cmd`. Anche questa operazione riavvia Discord. La cronologia resta sul PC. Usa **Svuota inbox** prima di rimuovere il plugin se vuoi cancellarla.
+
+Se la verifica finale fallisce, lo script tenta il ripristino automatico. Se Discord non si apre più, chiudilo anche dall’area di notifica e copia il file `renderer.js` dal backup indicato dallo script in `%APPDATA%\Vencord\dist`. Usa solo la copia creata subito prima della modifica e relativa alla stessa versione di Vencord.
+
 Per aggiornare un’installazione fatta con Git, dalla radice di Vencord esegui i comandi seguenti e riavvia Discord.
 
 ```sh
@@ -86,14 +102,14 @@ git -C src/userplugins/notificationInbox pull --ff-only
 pnpm build --dev
 ```
 
-Con lo ZIP sostituisci la cartella del plugin e ricompila. Per rimuoverlo, svuota prima l’inbox se vuoi eliminare i dati, disattiva il plugin, sposta la cartella fuori da `src/userplugins`, ricompila e riavvia.
+Se compili dallo ZIP, sostituisci la cartella del plugin e ricompila. Per rimuoverlo, svuota prima l’inbox se vuoi eliminare i dati, disattiva il plugin, sposta la cartella fuori da `src/userplugins`, ricompila e riavvia.
 
 ## Risoluzione dei problemi
 
 | Problema | Controllo |
 | --- | --- |
 | Git segnala un errore relativo a SHA-256 | Aggiorna Git oppure usa lo ZIP della release. |
-| Il plugin non appare | Controlla il percorso di `index.tsx` e l’esito di `pnpm build --dev`. Verifica che `pnpm inject` sia stato eseguito dalla stessa copia di Vencord. |
+| Il plugin non appare | Su Windows ripeti `INSTALL.cmd` dopo gli aggiornamenti. Se compili dai sorgenti controlla il percorso di `index.tsx` e l’esito di `pnpm build --dev`. Verifica che `pnpm inject` sia stato eseguito dalla stessa copia di Vencord. |
 | La campanella è nascosta | Prova **Alt + Maiusc + N** con Discord attivo e disattiva temporaneamente i temi che modificano la barra dei server. |
 | Mancano alcuni avvisi | Controlla le impostazioni del canale e riprova dopo un riavvio completo. Gli aggiornamenti di Discord possono cambiare gli eventi interni. |
 | La riga non trova il messaggio | Prova **#**. Il messaggio potrebbe essere stato eliminato oppure potresti aver perso l’accesso. |
