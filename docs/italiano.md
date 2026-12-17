@@ -2,7 +2,7 @@
 
 *Di [GhostYT23](https://github.com/GhostYT23)*
 
-**[Scarica v1.4.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
+**[Scarica v1.5.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip)** · [Installazione](#installazione) · [English](../README.md) · [Test e sviluppo](sviluppo.md) · [Segnala un problema](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](../LICENSE)
 
 **Hai sentito un ping su Discord ma non sai da dove arriva?** Premi **Alt + Maiusc + N** oppure clicca la campanella sotto Home. La prima riga mostra la notifica più recente. Cliccala per raggiungere il messaggio, anche se il sistema operativo non ha mostrato il banner.
 
@@ -18,7 +18,7 @@ NotificationInbox è un plugin indipendente per [Vencord](https://github.com/Ven
 
 ### Windows con Vencord o Orion già installato
 
-1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
+1. [Scarica lo ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip), fai clic destro e scegli **Estrai tutto**. Apri la cartella contenente `INSTALL.cmd` e la sottocartella `windows`. Tienile insieme.
 2. **Termina le chiamate e salva il lavoro.** Fai doppio clic su **`INSTALL.cmd`**. Lo script forza la chiusura di Discord e lo riapre. Non servono PowerShell, Git, Node.js o privilegi di amministratore.
 3. Premi **Alt + Maiusc + N** in Discord. Se avevi disattivato il plugin, riattivalo nelle impostazioni di Vencord e riavvia Discord.
 
@@ -61,7 +61,7 @@ Chiudi Discord completamente ed esegui `pnpm inject` dalla stessa cartella. Sele
 
 #### Usare lo ZIP per compilare il plugin
 
-Lo [ZIP della release v1.4.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip) contiene la cartella `NotificationInbox-1.4.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
+Lo [ZIP della release v1.5.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip) contiene la cartella `NotificationInbox-1.5.0`. Sostituisci il comando di clonazione del **plugin** con l’estrazione dello ZIP. Copia la cartella contenente `index.tsx` in `Vencord/src/userplugins/` e chiamala `notificationInbox`. Il percorso corretto è `Vencord/src/userplugins/notificationInbox/index.tsx`. Evita di annidare due cartelle con lo stesso nome. Esegui i passaggi di compilazione e installazione indicati sopra.
 
 #### Attivazione
 
@@ -74,13 +74,17 @@ Lo [ZIP della release v1.4.0](https://github.com/GhostYT23/NotificationInbox/arc
 | Comando | Risultato |
 | --- | --- |
 | Campanella o **Alt + Maiusc + N** | Apre l’inbox con Discord in primo piano. Il badge conta le voci da leggere. |
+| **Nascondi campanella** | La nasconde per questo account fino alla prossima notifica, anche dopo un riavvio. Per ripristinarla prima, premi **Alt + Maiusc + N** e scegli **Mostra campanella**. |
+| Cestino a destra della riga | Rimuove solo quella notifica dal dispositivo. Il messaggio su Discord resta nella chat. |
 | Clic su una riga | Apre il messaggio, quando ha un ID, oppure la chat o il server. Una chiamata si apre in chat senza rispondere. |
 | **#** | Apre solo la chat. Utile se il messaggio è stato eliminato. |
 | Cerca / Solo da leggere | Filtra per autore, server, canale, anteprima o stato di lettura. |
 | Segna tutte come lette | Aggiorna tutte le voci dell’inbox, comprese quelle nascoste dal filtro. |
 | Svuota inbox → Elimina tutto | Cancella la cronologia locale dell’account corrente, anche se è attivo un filtro. |
 
-Lo stato di lettura dell’inbox è indipendente da quello di Discord. Aprire un canale può comunque segnarlo come letto nel client.
+**L’inbox segue le letture di Discord.** Quando leggi un messaggio in un canale o in una chat privata, il contatore si aggiorna. L’inbox segna come lette le notifiche fino all’ultimo messaggio che Discord indica come letto in quella chat. I messaggi successivi, le chiamate, le reazioni e i promemoria mantengono il proprio stato.
+
+Se Discord non indica fino a dove hai letto, puoi cliccare sulla voce o usare **Segna tutte come lette**. Questo pulsante agisce solo sull’inbox. Se segni una chat come da leggere su Discord, le vecchie notifiche nell’inbox restano lette.
 
 ## Quali avvisi raccoglie
 

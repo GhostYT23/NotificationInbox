@@ -2,7 +2,7 @@
 
 *By [GhostYT23](https://github.com/GhostYT23)*
 
-**[Download v1.4.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
+**[Download v1.5.0 (.zip)](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip)** · [Italiano](docs/italiano.md) · [Installation](#installation) · [Development and testing](CONTRIBUTING.md) · [Report an issue](https://github.com/GhostYT23/NotificationInbox/issues/new/choose) · [MIT](LICENSE)
 
 **Heard a Discord ping but missed the banner?** Click the bell below Home or press **Alt + Shift + N**. The newest notification appears first. Click it to jump to the message, or use **#** to open the chat.
 
@@ -20,7 +20,7 @@ The setting updates the interface, date formats and built-in labels on notificat
 
 ### Windows with Vencord or Orion already installed
 
-1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
+1. [Download the ZIP](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip), right-click it and choose **Extract All**. Open the extracted folder containing `INSTALL.cmd`. Keep the `windows` subfolder beside it.
 2. **Finish calls and save your work.** Double-click **`INSTALL.cmd`**. It force-closes Discord and reopens it. No PowerShell, Git, Node.js or administrator privileges are required.
 3. Press **Alt + Shift + N** in Discord. If you previously disabled the plugin, enable it in Vencord settings and restart Discord.
 
@@ -65,7 +65,7 @@ Quit Discord completely, run `pnpm inject` from the same directory and select yo
 
 Replace the **plugin** clone command above with these steps before building.
 
-1. Extract [NotificationInbox v1.4.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.4.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.4.0` to `notificationInbox`.
+1. Extract [NotificationInbox v1.5.0](https://github.com/GhostYT23/NotificationInbox/archive/refs/tags/v1.5.0.zip). Rename the folder containing `index.tsx` from `NotificationInbox-1.5.0` to `notificationInbox`.
 2. Move it into `Vencord/src/userplugins/`. Create the parent folder if needed.
 3. Check that the file is at `Vencord/src/userplugins/notificationInbox/index.tsx`. Resume with `pnpm build --dev` and follow the steps for your installation above.
 
@@ -80,13 +80,17 @@ Replace the **plugin** clone command above with these steps before building.
 | Action | What happens |
 | --- | --- |
 | Bell or **Alt + Shift + N** | Opens the inbox while Discord has focus. The badge counts unread entries. |
+| **Hide bell** | Hides the bell for this account until a new alert arrives, even after a restart. **Alt + Shift + N** still opens the inbox. Choose **Show bell** to restore it early. |
+| Trash icon on a row | Removes only that notification from this device. The Discord message stays in the chat. |
 | Click a row | Opens the message when an ID is available, or its chat or server. A call opens the chat without answering. |
 | **#** | Opens just the chat. Useful if the original message was deleted. |
 | Search / **Unread only** | Filters by title, server, channel, preview or read state. |
 | **Mark all as read** | Marks every inbox entry as read, including hidden results. |
 | **Clear inbox → Delete all** | Deletes the current account’s local history, including hidden results. |
 
-The inbox tracks its own read status. Opening a channel may also mark it as read in Discord.
+**Read status follows Discord.** Read a DM or a channel message in the chat and the inbox updates its unread count. It marks message notifications through the last message Discord reports as read in that chat. Later messages, calls, reactions and reminders keep their status.
+
+If Discord supplies no read position, you can still click the entry or use **Mark all as read**. This button only affects your inbox. Marking a chat unread in Discord does not reopen old inbox entries.
 
 ## Which notifications appear?
 

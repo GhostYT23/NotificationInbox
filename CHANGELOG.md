@@ -4,6 +4,12 @@
 
 ## English
 
+### 1.5.0
+
+- **Hide bell** removes the bell from the server list until a new notification arrives. Press **Alt + Shift + N** and select **Show bell** to restore it sooner.
+- Reading messages directly in Discord now marks the corresponding inbox entries as read, up to the last message Discord reports as read in each chat.
+- The trash icon removes one local notification without deleting the Discord message.
+
 ### 1.4.0
 
 - Added a searchable **NSFW** badge and instructions for opening messages that require confirmation in Discord.
@@ -50,6 +56,12 @@
 - Included bilingual setup guides, a simulated UI preview and offline regression tests.
 
 ## Italiano
+
+### 1.5.0
+
+- **Nascondi campanella** la rimuove dalla barra dei server fino alla prossima notifica. Per farla riapparire prima, premi **Alt + Maiusc + N** e scegli **Mostra campanella**.
+- Quando leggi i messaggi direttamente in chat, l’inbox segna come lette le notifiche fino all’ultimo messaggio che Discord indica come letto in quella chat.
+- Il cestino rimuove una singola notifica dall’inbox. Il messaggio su Discord resta intatto.
 
 ### 1.4.0
 

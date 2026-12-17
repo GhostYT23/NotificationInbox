@@ -55,8 +55,14 @@ test("Windows target detection compares the full path and sorts numeric versions
 test("the bundle registers through the existing plugin manager and keys work", () => {
     const map = new Map(), plugins = { OrionQuests: {} }, metadata = {};
     let element, keydown, modal;
+    const listeners = new Set(), timers = new Set();
     const store = { language: "en", previews: true };
     const common = { UserStore: { getCurrentUser: () => ({ id: "123" }) },
+        ReadStateStore: {
+            addChangeListener: fn => listeners.add(fn),
+            removeChangeListener: fn => listeners.delete(fn),
+            ackMessageId: () => null
+        },
         openModal: (_, options) => { modal = options.modalKey; }, closeModal: () => {} };
     const host = {
         Api: {
@@ -73,7 +79,11 @@ test("the bundle registers through the existing plugin manager and keys work", (
         Plugins: { plugins }
     };
     const document = { addEventListener: (_, fn) => { keydown = fn; }, removeEventListener: () => {} };
-    vm.runInNewContext(payload, { __NI_VENCORD__: host, __NI_METADATA__: metadata, document, console });
+    vm.runInNewContext(payload, {
+        __NI_VENCORD__: host, __NI_METADATA__: metadata, document, console,
+        setTimeout(fn) { timers.add(fn); return fn; },
+        clearTimeout(fn) { timers.delete(fn); }
+    });
     const plugin = plugins.NotificationInbox;
     assert.ok(plugin.enabledByDefault && metadata.NotificationInbox.userPlugin);
     assert.equal(plugin.settings.def.restrictedNotices.default, true);
@@ -87,7 +97,13 @@ test("the bundle registers through the existing plugin manager and keys work", (
     assert.equal(typeof element, "function");
     keydown({ code: "KeyN", altKey: true, shiftKey: true, preventDefault() {} });
     assert.equal(modal, "vc-notification-inbox");
+    plugin.flux.CONNECTION_OPEN();
+    assert.equal(listeners.size, 1);
+    for (const listener of listeners) listener();
+    assert.equal(timers.size, 1);
     plugin.stop();
+    assert.equal(listeners.size, 0);
+    assert.equal(timers.size, 0);
     assert.equal(element, undefined);
 });
 
